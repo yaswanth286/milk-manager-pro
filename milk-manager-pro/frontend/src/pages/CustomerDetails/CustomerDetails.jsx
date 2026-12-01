@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Pencil, Receipt, ChevronLeft, ChevronRight, Phone } from 'lucide-react';
 import { usePageHeader } from '../../context/PageHeaderContext';
-import { getCustomer, getCustomerConsumption } from '../../services/customerService';
-import { formatLitres, formatDateShort } from '../../utils/format';
+import { getCustomer, getCustomerConsumption, getCustomerEffectiveRate } from '../../services/customerService';
+import { formatLitres, formatDateShort, todayISO } from '../../utils/format';
 import { MONTH_NAMES, STATUS_LABELS } from '../../constants';
 import { SkeletonText, SkeletonCard } from '../../components/ui/Skeleton';
 
@@ -14,7 +14,7 @@ export default function CustomerDetails() {
   const now = new Date();
   const [year,        setYear]        = useState(now.getFullYear());
   const [month,       setMonth]       = useState(now.getMonth() + 1);
-  const [customer,    setCustomer]    = useState(null);
+  const [customer,    setCustomer]    = useState(null);\n  const [effectiveRate, setEffectiveRate] = useState(null);
   const [consumption, setConsumption] = useState(null);
   const [loading,     setLoading]     = useState(true);
 
@@ -25,7 +25,7 @@ export default function CustomerDetails() {
 
   useEffect(() => {
     if (!id) return;
-    getCustomer(id).then(setCustomer);
+    getCustomer(id).then(setCustomer);\n    getCustomerEffectiveRate(id, todayISO()).then(setEffectiveRate).catch(() => setEffectiveRate(null));
   }, [id]);
 
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function CustomerDetails() {
             </div>
           )}
           <div className="text-sm text-muted">
-            Rate: ₹{customer.price_per_litre}/L
+            Rate: ₹{Number(effectiveRate?.rate_per_litre ?? customer.price_per_litre).toFixed(2)}/L {effectiveRate?.rate_type === 'custom' ? '(custom)' : effectiveRate?.rate_type === 'default' ? '(default)' : '(legacy)'}
           </div>
         </div>
       </div>
