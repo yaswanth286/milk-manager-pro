@@ -380,12 +380,12 @@ function SalesTab() {
   const [formOpen, setFormOpen] = useState(false);
   const [editSale, setEditSale] = useState(null); // null = new
 
-  /* ── history filters ──────────────────────────────────────────────── */
-  const [dateFrom,    setDateFrom]    = useState(firstOfMonth());
-  const [dateTo,      setDateTo]      = useState(todayISO());
-  const [filterCust,  setFilterCust]  = useState('');
-  const [filterProd,  setFilterProd]  = useState('');
-  const [searchText,  setSearchText]  = useState('');
+  /* ── optional history filters ─────────────────────────────────────── */
+  const [dateFrom,   setDateFrom]   = useState('');
+  const [dateTo,     setDateTo]     = useState('');
+  const [filterProd, setFilterProd] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
 
   const [sales,   setSales]   = useState([]);
   const [loading, setLoading] = useState(true);
@@ -393,14 +393,13 @@ function SalesTab() {
   const fetchSales = useCallback(() => {
     setLoading(true);
     listSales({
-      date_from:   dateFrom || undefined,
-      date_to:     dateTo   || undefined,
-      customer_id: filterCust || undefined,
-      product_id:  filterProd || undefined,
+      date_from: dateFrom || undefined,
+      date_to:   dateTo || undefined,
+      product_id: filterProd || undefined,
     })
       .then(setSales)
       .finally(() => setLoading(false));
-  }, [dateFrom, dateTo, filterCust, filterProd]);
+  }, [dateFrom, dateTo, filterProd]);
 
   useEffect(() => { fetchSales(); }, [fetchSales]);
 
@@ -443,51 +442,79 @@ function SalesTab() {
         <Plus size={16} /> Record Sale
       </button>
 
-      {/* ── Filters ───────────────────────────────────────────────── */}
-      <div className="card mb-12">
-        <div className="form-row">
-          <div className="form-group">
-            <label>From</label>
-            <input type="date" className="form-control" value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label>To</label>
-            <input type="date" className="form-control" value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)} />
-          </div>
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label>Customer</label>
-            <select className="form-control" value={filterCust}
-              onChange={(e) => setFilterCust(e.target.value)}>
-              <option value="">All customers</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Product</label>
-            <select className="form-control" value={filterProd}
-              onChange={(e) => setFilterProd(e.target.value)}>
-              <option value="">All products</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="search-bar" style={{ marginBottom: 0 }}>
-          <Search size={15} color="var(--color-text-faint)" />
-          <input
-            placeholder="Search customer or product…"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-        </div>
+      {/* ── Quick product filters ───────────────────────────────────── */}
+      <div className="flex-gap mb-12" style={{ flexWrap: 'wrap' }}>
+        <button
+          className={`btn btn-sm ${filterProd === '' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setFilterProd('')}
+        >
+          All
+        </button>
+        {products.map((p) => (
+          <button
+            key={p.id}
+            className={`btn btn-sm ${String(filterProd) === String(p.id) ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setFilterProd(String(p.id))}
+          >
+            {p.name}
+          </button>
+        ))}
       </div>
+
+      {/* ── Search and optional filters ─────────────────────────────── */}
+      <div className="search-bar mb-12">
+        <Search size={15} color="var(--color-text-faint)" />
+        <input
+          placeholder="Search customer or product…"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+        />
+      </div>
+
+      <div className="flex-gap mb-12" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <span className="text-sm text-muted">
+          {filterProd ? products.find((p) => String(p.id) === String(filterProd))?.name || 'Filtered sales' : 'All product sales'}
+        </span>
+        <button
+          className="btn btn-outline btn-sm"
+          onClick={() => setShowFilters((value) => !value)}
+          type="button"
+        >
+          {showFilters ? 'Hide filters' : 'Date filter'}
+        </button>
+      </div>
+
+      {showFilters && (
+        <div className="card mb-12">
+          <div className="form-row">
+            <div className="form-group">
+              <label>From date</label>
+              <input
+                type="date"
+                className="form-control"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label>To date</label>
+              <input
+                type="date"
+                className="form-control"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
+            </div>
+          </div>
+          <button
+            className="btn btn-outline btn-sm"
+            type="button"
+            onClick={() => { setDateFrom(''); setDateTo(''); }}
+          >
+            Clear dates
+          </button>
+        </div>
+      )}
 
       {/* ── Summary line ──────────────────────────────────────────── */}
       {!loading && visible.length > 0 && (
@@ -505,8 +532,8 @@ function SalesTab() {
       {!loading && visible.length === 0 && (
         <EmptyState
           icon={ShoppingCart}
-          title="No sales in this range"
-          description="Record a sale above, or widen the date filter."
+          title="No sales yet"
+          description="Your recorded product sales will appear here."
           action={
             <button className="btn btn-primary" onClick={openNew}>
               <Plus size={16} /> Record Sale
