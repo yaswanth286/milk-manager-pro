@@ -165,6 +165,7 @@ def _calculate_bill(
             models.ProductSale.customer_id == customer.id,
             models.ProductSale.sale_date >= first_day,
             models.ProductSale.sale_date <= last_day,
+            models.ProductSale.is_paid.is_(False),
         )
         .order_by(models.ProductSale.sale_date.asc())
         .all()
@@ -274,6 +275,7 @@ def _bill_from_record(
             models.ProductSale.customer_id == customer.id,
             models.ProductSale.sale_date >= first_day,
             models.ProductSale.sale_date <= last_day,
+            models.ProductSale.is_paid.is_(False),
         )
         .order_by(models.ProductSale.sale_date.asc())
         .all()
