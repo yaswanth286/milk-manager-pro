@@ -602,12 +602,31 @@ def update_sale(
         )
 
     try:
+        date_changed = "sale_date" in updates and updates["sale_date"] != sale.sale_date
+        # A sale keeps its saved price unless its sale date is explicitly changed.
+        # Client-supplied prices are ignored so every new sale uses the shared timeline.
+        updates.pop("price_per_unit", None)
         for field, value in updates.items():
             setattr(sale, field, value)
 
-        # Never trust a client-supplied total. Recalculate whenever
-        # quantity or price changes, using the final values on the sale.
-        if "quantity" in updates or "price_per_unit" in updates:
+        if date_changed:
+            rate_record = (
+                db.query(models.ProductRateHistory)
+                .filter(
+                    models.ProductRateHistory.product_id == sale.product_id,
+                    models.ProductRateHistory.effective_from <= sale.sale_date,
+                )
+                .order_by(models.ProductRateHistory.effective_from.desc())
+                .first()
+            )
+            if not rate_record:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"No price is configured for {sale.product.name} on {sale.sale_date}.",
+                )
+            sale.price_per_unit = float(rate_record.price_per_unit)
+
+        if "quantity" in updates or date_changed:
             sale.total_amount = round(
                 sale.quantity * sale.price_per_unit,
                 2
