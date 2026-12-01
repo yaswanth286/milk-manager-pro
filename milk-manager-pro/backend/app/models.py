@@ -341,3 +341,24 @@ class CustomerRateHistory(Base):
     rate_per_litre = Column(Float, nullable=True)
     effective_from = Column(Date, nullable=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ProductRateHistory(Base):
+    """One shared selling-price timeline for each product."""
+
+    __tablename__ = "product_rate_history"
+    __table_args__ = (
+        UniqueConstraint(
+            "product_id", "effective_from",
+            name="uq_product_rate_effective_from",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(
+        Integer, ForeignKey("products.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    price_per_unit = Column(Float, nullable=False)
+    effective_from = Column(Date, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
