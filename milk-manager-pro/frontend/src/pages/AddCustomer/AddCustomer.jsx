@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import {
   createCustomer, getCustomer, updateCustomer, deleteCustomer,
   permanentDeleteCustomer, getCustomerRecordSummary,
-  getDefaultRateHistory, addCustomerRate,
+  getDefaultRateHistory,
 } from '../../services/customerService';
 import { todayISO } from '../../utils/format';
 
@@ -131,8 +131,6 @@ export default function AddCustomer() {
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState('');
   const [defaultRateHistory, setDefaultRateHistory] = useState([]);
-  const [milkRateType, setMilkRateType] = useState('default');
-  const [customMilkRate, setCustomMilkRate] = useState('');
 
   useEffect(() => {
     if (isEdit) return;
@@ -186,15 +184,9 @@ export default function AddCustomer() {
       setError('No default milk rate is configured for this start date. Add a default rate in Settings or choose a custom rate.');
       return;
     }
-    if (!isEdit && milkRateType === 'custom' &&
-        (!Number.isFinite(Number(customMilkRate)) || Number(customMilkRate) <= 0)) {
-      setError('Enter a valid custom milk rate.');
-      return;
-    }
-
     const initialMilkRate = isEdit
       ? (Number(form.price_per_litre) || 0)
-      : milkRateType === 'custom' ? Number(customMilkRate) : Number(applicableDefaultRate);
+      : Number(applicableDefaultRate);
 
     const payload = {
       ...form,
@@ -217,12 +209,6 @@ export default function AddCustomer() {
         navigate(`/customers/${id}`);
       } else {
         const created = await createCustomer(payload);
-        if (milkRateType === 'custom') {
-          await addCustomerRate(created.id, {
-            rate_per_litre: Number(customMilkRate),
-            effective_from: form.start_date,
-          });
-        }
         toast.success('Customer added successfully');
         navigate(`/customers/${created.id}`);
       }
@@ -376,55 +362,6 @@ export default function AddCustomer() {
           </div>
         </div>
 
-
-        {!isEdit && (
-          <div className="card">
-            <div className="section-title">Milk Pricing</div>
-            <p className="text-sm text-muted">
-              Choose whether this customer follows the shared default milk rate or has an individual rate. You can change it later in Settings without changing previous deliveries.
-            </p>
-            <div className="checkbox-row">
-              <input
-                type="radio"
-                id="milk-rate-default"
-                name="milk-rate-type"
-                checked={milkRateType === 'default'}
-                onChange={() => setMilkRateType('default')}
-              />
-              <label htmlFor="milk-rate-default" style={{ margin: 0 }}>Default milk rate</label>
-            </div>
-            <div className="text-sm" style={{ margin: '4px 0 12px 26px' }}>
-              {applicableDefaultRate == null
-                ? <span className="text-muted">No default rate is configured for {form.start_date}.</span>
-                : <strong>₹{Number(applicableDefaultRate).toFixed(2)} per litre</strong>}
-            </div>
-            <div className="checkbox-row">
-              <input
-                type="radio"
-                id="milk-rate-custom"
-                name="milk-rate-type"
-                checked={milkRateType === 'custom'}
-                onChange={() => setMilkRateType('custom')}
-              />
-              <label htmlFor="milk-rate-custom" style={{ margin: 0 }}>Custom milk rate for this customer</label>
-            </div>
-            {milkRateType === 'custom' && (
-              <div className="form-group" style={{ marginTop: 10 }}>
-                <label>Custom rate per litre (₹)</label>
-                <input
-                  className="form-control"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={customMilkRate}
-                  onChange={(e) => setCustomMilkRate(e.target.value)}
-                  placeholder="Enter customer rate"
-                  required
-                />
-              </div>
-            )}
-          </div>
-        )}
 
         {/* ── Delivery schedule ────────────────────────────────── */}
         <div className="card">
