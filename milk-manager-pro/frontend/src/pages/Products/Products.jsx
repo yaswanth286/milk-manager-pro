@@ -624,7 +624,6 @@ function SaleForm({ initial, products, customers, onSaved }) {
     quantity:       initial?.quantity       ?? '',
     unit:           initial?.unit           ?? initialProduct?.unit ?? 'kg',
     price_per_unit: initial?.price_per_unit ?? '',
-    remarks:        initial?.remarks        ?? '',
   });
 
   const [saving, setSaving] = useState(false);
@@ -659,13 +658,16 @@ function SaleForm({ initial, products, customers, onSaved }) {
   const handleProductChange = (productId) => {
     const p = products.find((pr) => String(pr.id) === String(productId));
     set('product_id', productId);
-    if (p) set('unit', p.unit);
+    if (p) { set('unit', p.unit); set('quantity', ''); }
   };
 
   /* Auto-calculate total */
   const qty   = parseFloat(form.quantity)       || 0;
   const price = parseFloat(form.price_per_unit) || 0;
-  const total = Math.round(qty * price * 100) / 100;
+  const selectedProduct = products.find((p) => String(p.id) === String(form.product_id));
+  const baseUnit = (selectedProduct?.unit || 'kg').toLowerCase();
+  const quantityInBaseUnit = baseUnit === 'kg' && form.unit === 'g' ? qty / 1000 : qty;
+  const total = Math.round(quantityInBaseUnit * price * 100) / 100;
   const priceConfigured = form.price_per_unit !== '' && Number.isFinite(Number(form.price_per_unit));
 
   const handleSubmit = async (e) => {
@@ -685,7 +687,6 @@ function SaleForm({ initial, products, customers, onSaved }) {
       unit:           form.unit.trim() || 'kg',
       price_per_unit: price,
       total_amount:   total,
-      remarks:        form.remarks.trim() || null,
     };
 
     setSaving(true);
@@ -757,58 +758,29 @@ function SaleForm({ initial, products, customers, onSaved }) {
         </select>
       </div>
 
-      {/* Quantity + Unit */}
+      {/* Quantity and unit */}
       <div className="form-row">
         <div className="form-group">
           <label>Quantity *</label>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.001"
-            min="0"
-            className="form-control qty-safe-input"
-            style={{ width: '100%', textAlign: 'left' }}
-            placeholder="e.g. 500"
-            value={form.quantity}
-            onChange={(e) => set('quantity', e.target.value)}
-            required
-          />
+          <input type="number" inputMode="decimal" step="0.001" min="0" className="form-control qty-safe-input" style={{ width: '100%', textAlign: 'left' }} placeholder={form.unit === 'g' ? 'e.g. 500' : 'Enter quantity'} value={form.quantity} onChange={(e) => set('quantity', e.target.value)} required />
         </div>
         <div className="form-group">
           <label>Unit</label>
-          <input
-            className="form-control"
-            value={form.unit}
-            onChange={(e) => set('unit', e.target.value)}
-            placeholder="g / kg / ml…"
-          />
-        </div>
-      </div>
-
-      {/* Price per unit */}
-      <div className="form-group">
-        <label>Selling Price (₹ per {form.unit || 'unit'}) *</label>
-        <input
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          className="form-control qty-safe-input"
-          style={{ width: '100%', textAlign: 'left' }}
-          placeholder="e.g. 180"
-          value={form.price_per_unit}
-          readOnly
-          required
-        />
-        <div className="form-hint">
-          Common product price for all customers, based on the purchase date. Manage price changes in Settings.
-          {form.product_id && !priceConfigured && (
-            <span style={{ display: 'block', color: 'var(--color-danger)' }}>
-              No price is configured for this product on this date. Add one in Settings.
-            </span>
+          {baseUnit === 'kg' ? (
+            <select className="form-control" value={form.unit} onChange={(e) => set('unit', e.target.value)}>
+              <option value="kg">Kilograms (kg)</option>
+              <option value="g">Grams (g)</option>
+            </select>
+          ) : (
+            <input className="form-control" value={form.unit} readOnly />
           )}
         </div>
       </div>
+      {form.product_id && !priceConfigured && (
+        <div className="form-hint" style={{ color: 'var(--color-danger)' }}>
+          No price is configured for this product on this date. Add its price in Settings.
+        </div>
+      )}
 
       {/* Auto-calculated total */}
       <div
@@ -832,17 +804,6 @@ function SaleForm({ initial, products, customers, onSaved }) {
             {qty} {form.unit} × ₹{price}/{form.unit} = {formatCurrency(total)}
           </div>
         )}
-      </div>
-
-      {/* Remarks */}
-      <div className="form-group">
-        <label>Remarks (optional)</label>
-        <input
-          className="form-control"
-          value={form.remarks}
-          onChange={(e) => set('remarks', e.target.value)}
-          placeholder="Optional note"
-        />
       </div>
 
       <button type="submit" className="btn btn-primary btn-block" disabled={saving || (!isEdit && !priceConfigured)}>
