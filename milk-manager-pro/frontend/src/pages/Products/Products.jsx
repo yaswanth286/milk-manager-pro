@@ -671,6 +671,7 @@ function SaleForm({ initial, products, customers, onSaved }) {
   const qty   = parseFloat(form.quantity)       || 0;
   const price = parseFloat(form.price_per_unit) || 0;
   const total = Math.round(qty * price * 100) / 100;
+  const priceConfigured = form.price_per_unit !== '' && Number.isFinite(Number(form.price_per_unit));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -806,6 +807,11 @@ function SaleForm({ initial, products, customers, onSaved }) {
         />
         <div className="form-hint">
           Common product price for all customers, based on the purchase date. Manage price changes in Settings.
+          {form.product_id && !priceConfigured && (
+            <span style={{ display: 'block', color: 'var(--color-danger)' }}>
+              No price is configured for this product on this date. Add one in Settings.
+            </span>
+          )}
         </div>
       </div>
 
@@ -844,7 +850,7 @@ function SaleForm({ initial, products, customers, onSaved }) {
         />
       </div>
 
-      <button type="submit" className="btn btn-primary btn-block" disabled={saving}>
+      <button type="submit" className="btn btn-primary btn-block" disabled={saving || (!isEdit && !priceConfigured)}>
         {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Record Sale'}
       </button>
     </form>
