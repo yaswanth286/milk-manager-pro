@@ -21,3 +21,16 @@ export const getCustomerRecordSummary = (id) =>
 
 export const getCustomerConsumption = (id, year, month) =>
   api.get(`/customers/${id}/consumption`, { params: { year, month } }).then((res) => res.data);
+
+
+export const getDefaultRateHistory = () =>
+  api.get('/customers/rates/default/history').then((res) => res.data);
+
+export const addDefaultRate = (payload) =>
+  api.post('/customers/rates/default', payload).then((res) => res.data);
+
+export const getCustomerRateHistory = (id) =>
+  api.get(`/customers/${id}/rates`).then((res) => res.data);
+
+export const addCustomerRate = (id, payload) =>
+  api.post(`/customers/${id}/rates`, payload).then((res) => res.data);
