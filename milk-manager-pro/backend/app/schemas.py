@@ -327,3 +327,35 @@ class DashboardOut(BaseModel):
     # ── Other-product sales ──────────────────────────────────────────────
     todays_product_sales: float = 0.0
     this_month_product_sales: float = 0.0
+
+
+# ---------------------------------------------------------------------------
+# MILK RATE HISTORY
+# ---------------------------------------------------------------------------
+
+class DefaultMilkRateCreate(BaseModel):
+    rate_per_litre: float = Field(gt=0, allow_inf_nan=False)
+    effective_from: date
+
+
+class CustomerMilkRateCreate(BaseModel):
+    # None means use the default rate from this date onward.
+    rate_per_litre: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    effective_from: date
+
+
+class MilkRateHistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    rate_per_litre: float
+    effective_from: date
+    created_at: datetime
+
+
+class CustomerMilkRateHistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    customer_id: int
+    rate_per_litre: Optional[float] = None
+    effective_from: date
+    created_at: datetime
