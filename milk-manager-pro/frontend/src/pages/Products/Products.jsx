@@ -196,37 +196,75 @@ function ProductsTab() {
   );
 }
 
+
 function ProductForm({ initial, onSaved }) {
   const toast = useToast();
+
   const [form, setForm] = useState({
-    name:  initial?.name  || '',
-    unit:  initial?.unit  || 'kg',
+    name: initial?.name || '',
+    unit: initial?.unit || 'kg',
     notes: initial?.notes || '',
   });
-  const [saving, setSaving] = useState(false);
-  const [error,  setError]  = useState('');
 
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const set = (key, value) => {
+    setForm((prev) => ({
+      ...prev,
+      [key]: value,
+    }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (!form.name.trim()) { setError('Product name is required.'); return; }
+
+    const name = form.name.trim();
+    const unit = form.unit.trim();
+
+    if (!name) {
+      setError('Product name is required.');
+      return;
+    }
+
+    if (!unit) {
+      setError('Unit is required.');
+      return;
+    }
+
+    const payload = {
+      name,
+      unit,
+      notes: form.notes.trim() || null,
+      is_active: true,
+    };
 
     setSaving(true);
+
     try {
-      if (initial) {
-        await updateProduct(initial.id, { name: form.name.trim(), unit: form.unit, notes: form.notes || null });
-        toast.success('Product updated');
+      if (initial?.id) {
+        await updateProduct(initial.id, payload);
+        toast.success('Product updated successfully');
       } else {
-        await createProduct({ name: form.name.trim(), unit: form.unit, notes: form.notes || null });
-        toast.success('Product added');
+        const response = await createProduct(payload);
+        console.log('Created product:', response);
+        toast.success('Product added successfully');
       }
-      onSaved();
+
+      await onSaved();
+
     } catch (err) {
-      const msg = err.response?.data?.detail || 'Unable to save product.';
-      setError(msg);
-      toast.error(msg);
+      console.error('Product save error:', err.response?.data || err);
+
+      const message =
+        typeof err.response?.data?.detail === 'string'
+          ? err.response.data.detail
+          : 'Unable to save product. Check backend logs.';
+
+      setError(message);
+      toast.error(message);
+
     } finally {
       setSaving(false);
     }
@@ -234,64 +272,89 @@ function ProductForm({ initial, onSaved }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      {error && <div className="form-error">{error}</div>}
+      {error && (
+        <div className="form-error">
+          {error}
+        </div>
+      )}
 
       <div className="form-group">
         <label>Product Name *</label>
         <input
           className="form-control"
+          type="text"
+          placeholder="Example: Paneer"
           value={form.name}
           onChange={(e) => set('name', e.target.value)}
-          placeholder="e.g. Paneer"
           required
         />
       </div>
 
       <div className="form-group">
-        <label>Unit of Measurement</label>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-          {UNITS.map((u) => (
+        <label>Unit of Measurement *</label>
+
+        <div style={{
+          display: 'flex',
+          gap: 8,
+          flexWrap: 'wrap',
+          marginBottom: 8
+        }}>
+          {UNITS.map((unit) => (
             <button
-              key={u}
+              key={unit}
               type="button"
-              onClick={() => set('unit', u)}
+              onClick={() => set('unit', unit)}
               style={{
                 padding: '5px 14px',
                 borderRadius: 20,
                 border: '1.5px solid',
-                borderColor: form.unit === u ? 'var(--color-primary)' : 'var(--color-border)',
-                background:  form.unit === u ? 'var(--color-primary)' : 'transparent',
-                color:       form.unit === u ? '#fff' : 'inherit',
+                borderColor:
+                  form.unit === unit
+                    ? 'var(--color-primary)'
+                    : 'var(--color-border)',
+                background:
+                  form.unit === unit
+                    ? 'var(--color-primary)'
+                    : 'transparent',
+                color: form.unit === unit ? '#fff' : 'inherit',
                 cursor: 'pointer',
-                fontSize: '0.82rem',
-                fontWeight: form.unit === u ? 600 : 400,
               }}
             >
-              {u}
+              {unit}
             </button>
           ))}
         </div>
+
         <input
           className="form-control"
           value={form.unit}
           onChange={(e) => set('unit', e.target.value)}
-          placeholder="Custom unit (e.g. packet)"
-          style={{ maxWidth: 200 }}
+          placeholder="Custom unit (packet, bottle, etc.)"
+          required
         />
       </div>
 
       <div className="form-group">
-        <label>Notes (optional)</label>
+        <label>Notes (Optional)</label>
         <textarea
           className="form-control"
-          rows={2}
+          rows={3}
           value={form.notes}
           onChange={(e) => set('notes', e.target.value)}
+          placeholder="Additional product information"
         />
       </div>
 
-      <button type="submit" className="btn btn-primary btn-block" disabled={saving}>
-        {saving ? 'Saving…' : initial ? 'Save Changes' : 'Add Product'}
+      <button
+        type="submit"
+        className="btn btn-primary btn-block"
+        disabled={saving}
+      >
+        {saving
+          ? 'Saving...'
+          : initial
+            ? 'Save Changes'
+            : 'Add Product'}
       </button>
     </form>
   );

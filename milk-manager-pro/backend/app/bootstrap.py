@@ -22,6 +22,25 @@ from app.database import engine, SessionLocal
 from app import models, auth
 
 
+def ensure_products_schema():
+    """
+    Create the products and product_sales tables if they don't exist yet,
+    and add the product_code unique index.  Safe to run repeatedly.
+    """
+    # Use Base.metadata.create_all so SQLAlchemy handles the DDL in the
+    # correct dialect — we only create tables that are missing.
+    from app.database import Base
+    Base.metadata.create_all(bind=engine)
+
+    # Partial unique index on product_code (non-null values only)
+    with engine.begin() as conn:
+        conn.execute(text("""
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_products_product_code
+            ON products (product_code)
+            WHERE product_code IS NOT NULL
+        """))
+
+
 def ensure_schema():
     """
     Add missing schema elements required by the application.
@@ -277,6 +296,50 @@ def backfill_customer_logins():
         db.rollback()
         print("Customer login backfill failed:", e)
 
+    finally:
+        db.close()
+
+
+def _next_product_code(db) -> str:
+    """Generate the next product code in PRD-XXXX format."""
+    row = db.execute(
+        text("""
+            SELECT product_code
+            FROM products
+            WHERE product_code IS NOT NULL
+            ORDER BY product_code DESC
+            LIMIT 1
+        """)
+    ).fetchone()
+
+    if row and row[0]:
+        try:
+            num = int(row[0].split("-")[1]) + 1
+        except (IndexError, ValueError):
+            num = 1
+    else:
+        num = 1
+
+    return f"PRD-{num:04d}"
+
+
+def backfill_product_codes():
+    """Assign PRD-XXXX codes to any products that don't have one yet."""
+    db = SessionLocal()
+    try:
+        products = (
+            db.query(models.Product)
+            .filter(models.Product.product_code.is_(None))
+            .order_by(models.Product.id.asc())
+            .all()
+        )
+        for product in products:
+            product.product_code = _next_product_code(db)
+            db.flush()
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print("Product code backfill failed:", e)
     finally:
         db.close()
 

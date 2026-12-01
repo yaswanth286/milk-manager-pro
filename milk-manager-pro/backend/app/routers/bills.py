@@ -158,6 +158,40 @@ def _calculate_bill(
         else customer.price_per_litre
     )
 
+    # ── Other product purchases this month ──────────────────────────────
+    product_sale_rows = (
+        db.query(models.ProductSale)
+        .filter(
+            models.ProductSale.customer_id == customer.id,
+            models.ProductSale.sale_date >= first_day,
+            models.ProductSale.sale_date <= last_day,
+        )
+        .order_by(models.ProductSale.sale_date.asc())
+        .all()
+    )
+
+    product_sales_out: list[schemas.ProductSaleBillRow] = [
+        schemas.ProductSaleBillRow(
+            id=s.id,
+            sale_date=s.sale_date,
+            product_name=s.product.name if s.product else "Unknown",
+            product_code=s.product.product_code if s.product else None,
+            quantity=s.quantity,
+            unit=s.unit,
+            price_per_unit=s.price_per_unit,
+            total_amount=round(s.total_amount, 2),
+            remarks=s.remarks,
+        )
+        for s in product_sale_rows
+    ]
+    product_charges_total = round(sum(s.total_amount for s in product_sale_rows), 2)
+
+    # Grand closing balance includes product charges
+    closing_balance = round(
+        opening_balance + milk_charges + product_charges_total - payments_during_month,
+        2,
+    )
+
     return schemas.BillOut(
         customer_id=customer.id,
         customer_name=customer.name,
@@ -171,13 +205,15 @@ def _calculate_bill(
         total_litres=round(total_litres, 2),
         rate_applied=effective_rate,
         milk_charges=round(milk_charges, 2),
+        product_sales=product_sales_out,
+        product_charges_total=product_charges_total,
         opening_balance=round(opening_balance, 2),
         payments_during_month=round(payments_during_month, 2),
-        closing_balance=round(closing_balance, 2),
+        closing_balance=closing_balance,
         days_delivered=days_delivered,
         days_not_taken=days_not_taken,
         daily_rows=daily_rows,
-        status=None,      # live preview, not from a saved record
+        status=None,
         finalized_at=None,
     )
 
@@ -231,6 +267,33 @@ def _bill_from_record(
         for dt, v in sorted(by_date.items())
     ]
 
+    # Product sales are always read live (not stored in snapshot)
+    product_sale_rows = (
+        db.query(models.ProductSale)
+        .filter(
+            models.ProductSale.customer_id == customer.id,
+            models.ProductSale.sale_date >= first_day,
+            models.ProductSale.sale_date <= last_day,
+        )
+        .order_by(models.ProductSale.sale_date.asc())
+        .all()
+    )
+    product_sales_out: list[schemas.ProductSaleBillRow] = [
+        schemas.ProductSaleBillRow(
+            id=s.id,
+            sale_date=s.sale_date,
+            product_name=s.product.name if s.product else "Unknown",
+            product_code=s.product.product_code if s.product else None,
+            quantity=s.quantity,
+            unit=s.unit,
+            price_per_unit=s.price_per_unit,
+            total_amount=round(s.total_amount, 2),
+            remarks=s.remarks,
+        )
+        for s in product_sale_rows
+    ]
+    product_charges_total = round(sum(s.total_amount for s in product_sale_rows), 2)
+
     return schemas.BillOut(
         customer_id=customer.id,
         customer_name=customer.name,
@@ -244,9 +307,17 @@ def _bill_from_record(
         total_litres=record.total_litres,
         rate_applied=record.rate_applied,
         milk_charges=record.milk_charges,
+        product_sales=product_sales_out,
+        product_charges_total=product_charges_total,
         opening_balance=record.opening_balance,
         payments_during_month=record.payments_during_month,
-        closing_balance=record.closing_balance,
+        closing_balance=round(
+            record.opening_balance
+            + record.milk_charges
+            + product_charges_total
+            - record.payments_during_month,
+            2,
+        ),
         days_delivered=record.days_delivered,
         days_not_taken=record.days_not_taken,
         daily_rows=daily_rows,

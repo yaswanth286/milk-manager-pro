@@ -3,11 +3,11 @@ schemas.py
 ----------
 Pydantic schemas — shape of data going IN and OUT of the API.
 
-v2.0 changes:
-- mobile is Optional everywhere
-- customer_code added to all customer schemas
-- BillStatus added; BillOut now includes status
-- BillReopenRequest added for reopening finalized bills
+v3.0 changes:
+- ProductOut / ProductCreate / ProductUpdate added
+- ProductSaleOut / ProductSaleCreate / ProductSaleUpdate added
+- BillOut extended with product_sales list and product_charges_total
+- DashboardOut extended with today's + this-month product sales totals
 """
 
 from datetime import date, datetime
@@ -46,7 +46,7 @@ class UserOut(BaseModel):
 
 class CustomerBase(BaseModel):
     name: str
-    mobile: Optional[str] = None       # Phone number is OPTIONAL
+    mobile: Optional[str] = None
     address: Optional[str] = None
     milk_type: MilkType = MilkType.BUFFALO
     price_per_litre: float = 0.0
@@ -66,7 +66,6 @@ class CustomerCreate(CustomerBase):
 
 
 class CustomerUpdate(BaseModel):
-    """All fields optional — only send what you want to change."""
     name: Optional[str] = None
     mobile: Optional[str] = None
     address: Optional[str] = None
@@ -88,11 +87,10 @@ class CustomerOut(CustomerBase):
     id: int
     customer_code: Optional[str] = None
     created_at: datetime
-    current_balance: Optional[float] = None  # computed by API
+    current_balance: Optional[float] = None
 
 
 class CustomerListItem(BaseModel):
-    """Lighter-weight shape used in list/search screens."""
     model_config = ConfigDict(from_attributes=True)
     id: int
     customer_code: Optional[str] = None
@@ -145,7 +143,6 @@ class DeliveryOut(BaseModel):
 
 
 class DeliveryMarkRequest(BaseModel):
-    """Used by the Morning/Evening quick-mark screens."""
     customer_id: int
     date: date
     shift: Shift
@@ -183,6 +180,76 @@ class PaymentOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# PRODUCTS
+# ---------------------------------------------------------------------------
+
+class ProductCreate(BaseModel):
+    name: str
+    unit: str = "kg"
+    is_active: bool = True
+    notes: Optional[str] = None
+
+
+class ProductUpdate(BaseModel):
+    name: Optional[str] = None
+    unit: Optional[str] = None
+    is_active: Optional[bool] = None
+    notes: Optional[str] = None
+
+
+class ProductOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    product_code: Optional[str] = None
+    name: str
+    unit: str
+    is_active: bool
+    notes: Optional[str] = None
+    created_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# PRODUCT SALES
+# ---------------------------------------------------------------------------
+
+class ProductSaleCreate(BaseModel):
+    customer_id: int
+    product_id: int
+    sale_date: date
+    quantity: float                  # in the product's unit (e.g. grams)
+    unit: str                        # snapshot of unit at sale time
+    price_per_unit: float            # e.g. ₹180 per kg — entered per transaction
+    total_amount: float              # quantity × price_per_unit (pre-computed by client)
+    remarks: Optional[str] = None
+
+
+class ProductSaleUpdate(BaseModel):
+    sale_date: Optional[date] = None
+    quantity: Optional[float] = None
+    unit: Optional[str] = None
+    price_per_unit: Optional[float] = None
+    total_amount: Optional[float] = None
+    remarks: Optional[str] = None
+
+
+class ProductSaleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    customer_id: int
+    customer_name: Optional[str] = None
+    product_id: int
+    product_name: Optional[str] = None
+    product_code: Optional[str] = None
+    sale_date: date
+    quantity: float
+    unit: str
+    price_per_unit: float
+    total_amount: float
+    remarks: Optional[str] = None
+    created_at: datetime
+
+
+# ---------------------------------------------------------------------------
 # BILLS
 # ---------------------------------------------------------------------------
 
@@ -194,6 +261,19 @@ class DailyConsumptionRow(BaseModel):
     status_morning: Optional[str] = None
     status_evening: Optional[str] = None
     extra: float
+
+
+class ProductSaleBillRow(BaseModel):
+    """One product-sale line inside a monthly bill."""
+    id: int
+    sale_date: date
+    product_name: str
+    product_code: Optional[str] = None
+    quantity: float
+    unit: str
+    price_per_unit: float
+    total_amount: float
+    remarks: Optional[str] = None
 
 
 class BillOut(BaseModel):
@@ -209,13 +289,16 @@ class BillOut(BaseModel):
     total_litres: float
     rate_applied: float
     milk_charges: float
+    # ── Other product purchases this month ──────────────────────────────
+    product_sales: List[ProductSaleBillRow] = []
+    product_charges_total: float = 0.0          # Σ total_amount of all sales
+    # ── Balance / payments ───────────────────────────────────────────────
     opening_balance: float
     payments_during_month: float
-    closing_balance: float
+    closing_balance: float                       # includes product charges
     days_delivered: int
     days_not_taken: int
     daily_rows: List[DailyConsumptionRow]
-    # Bill lifecycle fields (present when retrieved from a saved bill record)
     status: Optional[str] = None
     finalized_at: Optional[datetime] = None
 
@@ -243,3 +326,6 @@ class DashboardOut(BaseModel):
     todays_total_litres: float
     todays_collection: float
     outstanding_balance: float
+    # ── Other-product sales ──────────────────────────────────────────────
+    todays_product_sales: float = 0.0
+    this_month_product_sales: float = 0.0

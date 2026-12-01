@@ -1,10 +1,11 @@
 """
 routers/dashboard.py
 ---------------------
-Powers the Home/Dashboard screen: today's delivered/not-taken/pending
-counts for both shifts, plus a few headline numbers.
+Powers the Home/Dashboard screen.
+v3.0: adds todays_product_sales and this_month_product_sales to DashboardOut.
 """
 
+import calendar
 from datetime import date as date_type
 
 from fastapi import APIRouter, Depends, Query
@@ -47,7 +48,11 @@ def get_dashboard(
     morning_summary = _summarize(morning_rows)
     evening_summary = _summarize(evening_rows)
 
-    active_customers = db.query(func.count(models.Customer.id)).filter(models.Customer.is_active.is_(True)).scalar()
+    active_customers = (
+        db.query(func.count(models.Customer.id))
+        .filter(models.Customer.is_active.is_(True))
+        .scalar()
+    )
 
     todays_total_litres = morning_summary.total_litres + evening_summary.total_litres
 
@@ -57,12 +62,21 @@ def get_dashboard(
         .scalar()
     )
 
-    # Outstanding balance across ALL customers = sum of (previous_balance - advance
-    # + all-time milk charges - all-time payments) for every active customer.
-    total_previous = db.query(func.coalesce(func.sum(models.Customer.previous_balance), 0.0)).filter(models.Customer.is_active.is_(True)).scalar()
-    total_advance = db.query(func.coalesce(func.sum(models.Customer.advance_amount), 0.0)).filter(models.Customer.is_active.is_(True)).scalar()
+    # Outstanding balance across ALL active customers
+    total_previous = (
+        db.query(func.coalesce(func.sum(models.Customer.previous_balance), 0.0))
+        .filter(models.Customer.is_active.is_(True))
+        .scalar()
+    )
+    total_advance = (
+        db.query(func.coalesce(func.sum(models.Customer.advance_amount), 0.0))
+        .filter(models.Customer.is_active.is_(True))
+        .scalar()
+    )
     total_charges = (
-        db.query(func.coalesce(func.sum(models.Delivery.actual_quantity * models.Delivery.rate_applied), 0.0))
+        db.query(func.coalesce(
+            func.sum(models.Delivery.actual_quantity * models.Delivery.rate_applied), 0.0
+        ))
         .join(models.Customer, models.Customer.id == models.Delivery.customer_id)
         .filter(models.Customer.is_active.is_(True))
         .scalar()
@@ -73,7 +87,33 @@ def get_dashboard(
         .filter(models.Customer.is_active.is_(True))
         .scalar()
     )
-    outstanding_balance = total_previous - total_advance + total_charges - total_payments_all_time
+    outstanding_balance = (
+        total_previous - total_advance + total_charges - total_payments_all_time
+    )
+
+    # ── Other-product sales totals ───────────────────────────────────
+    # Today's product sales
+    todays_product_sales = (
+        db.query(func.coalesce(func.sum(models.ProductSale.total_amount), 0.0))
+        .filter(models.ProductSale.sale_date == for_date)
+        .scalar()
+    )
+
+    # This month's product sales (same year+month as for_date)
+    first_of_month = date_type(for_date.year, for_date.month, 1)
+    last_of_month = date_type(
+        for_date.year,
+        for_date.month,
+        calendar.monthrange(for_date.year, for_date.month)[1],
+    )
+    this_month_product_sales = (
+        db.query(func.coalesce(func.sum(models.ProductSale.total_amount), 0.0))
+        .filter(
+            models.ProductSale.sale_date >= first_of_month,
+            models.ProductSale.sale_date <= last_of_month,
+        )
+        .scalar()
+    )
 
     return schemas.DashboardOut(
         date=for_date,
@@ -83,4 +123,6 @@ def get_dashboard(
         todays_total_litres=round(todays_total_litres, 2),
         todays_collection=round(todays_collection, 2),
         outstanding_balance=round(outstanding_balance, 2),
+        todays_product_sales=round(todays_product_sales, 2),
+        this_month_product_sales=round(this_month_product_sales, 2),
     )

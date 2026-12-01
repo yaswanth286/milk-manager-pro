@@ -241,3 +241,59 @@ class MonthlyBill(Base):
     generated_at = Column(DateTime, default=datetime.utcnow)
 
     customer = relationship("Customer", back_populates="bills")
+
+
+# ---------------------------------------------------------------------------
+# PRODUCTS  — flexible product catalogue (Paneer, Cream, etc.)
+# ---------------------------------------------------------------------------
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id           = Column(Integer, primary_key=True, index=True)
+    # Auto-generated code e.g. "PRD-0001"
+    product_code = Column(String(20), nullable=True, unique=True, index=True)
+    name         = Column(String(120), nullable=False, index=True)
+    # Unit shown to the user — "g", "kg", "ml", "litre", "piece", etc.
+    unit         = Column(String(20), nullable=False, default="kg")
+    is_active    = Column(Boolean, default=True, nullable=False)
+    notes        = Column(Text, nullable=True)
+
+    created_at   = Column(DateTime, default=datetime.utcnow)
+    updated_at   = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    sales = relationship("ProductSale", back_populates="product", cascade="all, delete-orphan")
+
+
+# ---------------------------------------------------------------------------
+# PRODUCT SALES  — one row per customer purchase of a non-milk product
+# ---------------------------------------------------------------------------
+
+class ProductSale(Base):
+    __tablename__ = "product_sales"
+
+    id          = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
+    product_id  = Column(Integer, ForeignKey("products.id"),  nullable=False)
+
+    sale_date   = Column(Date, default=date.today, nullable=False, index=True)
+
+    # Quantity in the product's unit (grams, kg, ml, …).
+    # Stored as float for flexibility; the UI enforces non-negative values.
+    quantity    = Column(Float, nullable=False)
+    unit        = Column(String(20), nullable=False)  # snapshot of unit at sale time
+
+    # Selling price **per unit** at the time of the sale (not a global default).
+    # e.g. ₹180 per kg. Stored as a snapshot so historical bills stay accurate.
+    price_per_unit = Column(Float, nullable=False)
+
+    # Pre-computed total = quantity × price_per_unit (stored for fast queries).
+    total_amount   = Column(Float, nullable=False)
+
+    remarks     = Column(Text, nullable=True)
+
+    created_at  = Column(DateTime, default=datetime.utcnow)
+    updated_at  = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    customer = relationship("Customer", backref="product_sales")
+    product  = relationship("Product",  back_populates="sales")
