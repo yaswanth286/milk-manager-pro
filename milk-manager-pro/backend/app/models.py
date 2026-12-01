@@ -290,6 +290,8 @@ class ProductSale(Base):
     # Pre-computed total = quantity × price_per_unit (stored for fast queries).
     total_amount   = Column(Float, nullable=False)
 
+    is_paid = Column(Boolean, nullable=False, default=False, server_default="false")
+
     remarks     = Column(Text, nullable=True)
 
     created_at  = Column(DateTime, default=datetime.utcnow)
