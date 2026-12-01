@@ -534,11 +534,6 @@ function SalesTab() {
           icon={ShoppingCart}
           title="No sales yet"
           description="Your recorded product sales will appear here."
-          action={
-            <button className="btn btn-primary" onClick={openNew}>
-              <Plus size={16} /> Record Sale
-            </button>
-          }
         />
       )}
 
