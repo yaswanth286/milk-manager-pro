@@ -610,6 +610,7 @@ function SalesTab() {
           </div>
           <div style={{ textAlign: 'right', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
             <div className="balance text-success">{formatCurrency(s.total_amount)}</div>
+            <span className={s.is_paid ? 'badge badge-success' : 'badge badge-pending'}>{s.is_paid ? 'Paid' : 'Unpaid · Monthly bill'}</span>
             <div className="flex-gap">
               <button
                 className="btn btn-outline btn-sm"
@@ -667,6 +668,7 @@ function SaleForm({ initial, products, customers, onSaved }) {
     quantity:       initial?.quantity       ?? '',
     unit:           initial?.unit           ?? initialProduct?.unit ?? 'kg',
     price_per_unit: initial?.price_per_unit ?? '',
+    is_paid: initial?.is_paid ?? false,
   });
 
   const [saving, setSaving] = useState(false);
@@ -730,6 +732,7 @@ function SaleForm({ initial, products, customers, onSaved }) {
       unit:           form.unit.trim() || 'kg',
       price_per_unit: price,
       total_amount:   total,
+      is_paid:         Boolean(form.is_paid),
     };
 
     setSaving(true);
@@ -824,6 +827,8 @@ function SaleForm({ initial, products, customers, onSaved }) {
           No price is configured for this product on this date. Add its price in Settings.
         </div>
       )}
+
+      <div className="form-group"><label>Payment Status *</label><button type="button" className={form.is_paid ? 'btn btn-primary' : 'btn btn-outline'} onClick={() => set('is_paid', true)}>Paid now</button><button type="button" className={!form.is_paid ? 'btn btn-primary' : 'btn btn-outline'} onClick={() => set('is_paid', false)}>Not paid — add to monthly bill</button><div className="form-hint">{form.is_paid ? 'Paid; excluded from monthly amount due.' : 'Unpaid; included in monthly bill.'}</div></div>
 
       {/* Auto-calculated total */}
       <div
