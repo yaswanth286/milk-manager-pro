@@ -485,6 +485,48 @@ def add_default_rate(
     return record
 
 
+
+
+@router.get("/rates/custom-customers")
+def get_custom_rate_customers(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    """List customers whose currently effective milk rate is custom."""
+    today = date.today()
+    histories = (
+        db.query(models.CustomerRateHistory)
+        .filter(models.CustomerRateHistory.effective_from <= today)
+        .order_by(
+            models.CustomerRateHistory.customer_id.asc(),
+            models.CustomerRateHistory.effective_from.desc(),
+            models.CustomerRateHistory.id.desc(),
+        )
+        .all()
+    )
+
+    latest_by_customer = {}
+    for row in histories:
+        if row.customer_id not in latest_by_customer:
+            latest_by_customer[row.customer_id] = row
+
+    custom_rows = []
+    for customer_id, row in latest_by_customer.items():
+        if row.rate_per_litre is None:
+            continue
+        customer = db.query(models.Customer).filter(
+            models.Customer.id == customer_id
+        ).first()
+        if customer:
+            custom_rows.append({
+                "customer_id": customer.id,
+                "customer_name": customer.name,
+                "rate_per_litre": float(row.rate_per_litre),
+                "effective_from": row.effective_from,
+            })
+    return custom_rows
+
+
 @router.get("/{customer_id}/rates", response_model=List[schemas.CustomerMilkRateHistoryOut])
 def get_customer_rate_history(
     customer_id: int,
