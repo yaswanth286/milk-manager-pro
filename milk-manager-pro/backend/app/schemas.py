@@ -12,7 +12,7 @@ v3.0 changes:
 
 from datetime import date, datetime
 from typing import Optional, List
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models import MilkType, Shift, DeliveryStatus, PaymentMethod, BillStatus
 
@@ -216,19 +216,17 @@ class ProductSaleCreate(BaseModel):
     customer_id: int
     product_id: int
     sale_date: date
-    quantity: float                  # in the product's unit (e.g. grams)
-    unit: str                        # snapshot of unit at sale time
-    price_per_unit: float            # e.g. ₹180 per kg — entered per transaction
-    total_amount: float              # quantity × price_per_unit (pre-computed by client)
+    quantity: float = Field(gt=0, allow_inf_nan=False)
+    unit: str
+    price_per_unit: float = Field(ge=0, allow_inf_nan=False)
     remarks: Optional[str] = None
 
 
 class ProductSaleUpdate(BaseModel):
     sale_date: Optional[date] = None
-    quantity: Optional[float] = None
+    quantity: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     unit: Optional[str] = None
-    price_per_unit: Optional[float] = None
-    total_amount: Optional[float] = None
+    price_per_unit: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
     remarks: Optional[str] = None
 
 
