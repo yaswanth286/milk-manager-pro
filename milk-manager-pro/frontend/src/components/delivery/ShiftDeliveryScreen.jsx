@@ -105,7 +105,7 @@ export default function ShiftDeliveryScreen({ shift }) {
     setExpanded({});
     const fn = shift === 'morning' ? getMorningDeliveries : getEveningDeliveries;
     fn(targetDate)
-      .then((data) => setRows(data.rows))
+      .then((data) => setRows(data.rows.map((row) => ({ ...row, is_saved: row.status !== 'pending', is_dirty: false }))))
       .catch(() => setError('Unable to load deliveries. Please try again.'))
       .finally(() => setLoading(false));
   };
@@ -154,6 +154,7 @@ export default function ShiftDeliveryScreen({ shift }) {
         actual_quantity: result.actual_quantity,
         status:          result.status,
         is_saved:        true,
+        is_dirty:        false,
         saving:          false,
         justSaved:       true,
       });
@@ -189,6 +190,7 @@ export default function ShiftDeliveryScreen({ shift }) {
     updateRow(row.customer_id, {
       extra_quantity:  extra,
       actual_quantity: actual,
+      is_dirty:       true,
     });
   };
 
@@ -199,6 +201,7 @@ export default function ShiftDeliveryScreen({ shift }) {
     updateRow(row.customer_id, {
       planned_quantity: planned,
       actual_quantity:  planned + extra,
+      is_dirty:         true,
     });
   };
 
@@ -484,7 +487,7 @@ function DeliveryRow({
       )}
 
       {/* ── Save button ──────────────────────────────────────────────── */}
-      {(isDelivered || (isExpanded && isNotDelivered)) && (
+      {((isDelivered || (isExpanded && isNotDelivered)) && (!row.is_saved || row.is_dirty)) && (
         <button
           type="button"
           className={`btn btn-block btn-sm mt-8 ${
