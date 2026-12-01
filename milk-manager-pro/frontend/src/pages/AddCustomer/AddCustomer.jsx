@@ -6,7 +6,6 @@ import {
   createCustomer, getCustomer, updateCustomer, deleteCustomer,
   permanentDeleteCustomer, getCustomerRecordSummary,
 } from '../../services/customerService';
-import { repairDeliveryRates } from '../../services/deliveryService';
 import { todayISO } from '../../utils/format';
 
 /* ── Quantity preset chips ────────────────────────────────────────── */
@@ -219,39 +218,6 @@ export default function AddCustomer() {
     }
   };
 
-  /* ── Repair zero-rate deliveries ───────────────────────────────── */
-
-  const [repairing,    setRepairing]    = useState(false);
-  const [repairResult, setRepairResult] = useState(null);
-
-  const handleRepairRates = async () => {
-    const rate = Number(form.price_per_litre);
-    if (!rate || rate <= 0) {
-      toast.error('Save the correct price per litre first, then use this button.');
-      return;
-    }
-    if (!confirm(
-      `Update all ₹0-rate delivery records for ${form.name} to ₹${rate}/L?\n\n` +
-      `Only zero-rate deliveries are affected — quantities and statuses stay the same.\n\nContinue?`
-    )) return;
-
-    setRepairing(true);
-    setRepairResult(null);
-    try {
-      const result = await repairDeliveryRates(id);
-      setRepairResult(result);
-      toast.success(
-        result.deliveries_fixed > 0
-          ? `Fixed ${result.deliveries_fixed} delivery record(s). Regenerate the bill to see correct charges.`
-          : 'No zero-rate deliveries found — nothing needed fixing.'
-      );
-    } catch (err) {
-      toast.error(err.response?.data?.detail || 'Unable to repair rates. Please try again.');
-    } finally {
-      setRepairing(false);
-    }
-  };
-
   /* ── Permanent delete ──────────────────────────────────────────── */
 
   const [deleteStep, setDeleteStep] = useState(0);
@@ -452,64 +418,6 @@ export default function AddCustomer() {
         {/* ── Edit-only danger zone ────────────────────────────── */}
         {isEdit && (
           <>
-            {/* Repair zero-rate deliveries */}
-            {Number(form.price_per_litre) > 0 && (
-              <div
-                className="card mt-12"
-                style={{
-                  borderColor: 'var(--color-warning)',
-                  background:  'var(--color-warning-bg)',
-                }}
-              >
-                <div
-                  className="section-title"
-                  style={{ color: 'var(--color-warning)', marginBottom: 6 }}
-                >
-                  Fix Bill Calculation
-                </div>
-                <div className="text-sm text-muted" style={{ marginBottom: 10 }}>
-                  If deliveries were recorded when the rate was ₹0, the bill will show
-                  ₹0 charges. Click below to update those records to{' '}
-                  <strong>₹{form.price_per_litre}/L</strong>.
-                  Quantities and statuses are unchanged.
-                </div>
-
-                {repairResult && (
-                  <div
-                    className="text-sm"
-                    style={{
-                      marginBottom: 10,
-                      padding: '8px 12px',
-                      borderRadius: 'var(--radius-sm)',
-                      background:   repairResult.deliveries_fixed > 0
-                        ? 'var(--color-success-bg)' : 'var(--color-surface)',
-                      color:        repairResult.deliveries_fixed > 0
-                        ? 'var(--color-success)' : 'var(--color-text-muted)',
-                      border: '1px solid',
-                      borderColor:  repairResult.deliveries_fixed > 0
-                        ? 'var(--color-success)' : 'var(--color-border)',
-                    }}
-                  >
-                    {repairResult.deliveries_fixed > 0
-                      ? `✓ Fixed ${repairResult.deliveries_fixed} delivery record(s) → ₹${repairResult.rate_applied}/L. Regenerate the bill to see the correct amount.`
-                      : '✓ No zero-rate deliveries found — nothing needed fixing.'}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={handleRepairRates}
-                  disabled={repairing}
-                  style={{ borderColor: 'var(--color-warning)', color: 'var(--color-warning)' }}
-                >
-                  {repairing
-                    ? 'Fixing…'
-                    : `Fix zero-rate deliveries → ₹${form.price_per_litre}/L`}
-                </button>
-              </div>
-            )}
-
             {/* Archive */}
             <button
               type="button"
