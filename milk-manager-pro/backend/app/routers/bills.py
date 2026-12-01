@@ -127,6 +127,15 @@ def _calculate_bill(
         )
         .scalar()
     )
+    unpaid_product_charges_before = (
+        db.query(func.coalesce(func.sum(models.ProductSale.total_amount), 0.0))
+        .filter(
+            models.ProductSale.customer_id == customer.id,
+            models.ProductSale.sale_date < first_day,
+            models.ProductSale.is_paid.is_(False),
+        )
+        .scalar()
+    )
     payments_before = (
         db.query(func.coalesce(func.sum(models.Payment.amount), 0.0))
         .filter(
@@ -137,7 +146,7 @@ def _calculate_bill(
     )
     opening_balance = (
         customer.previous_balance - customer.advance_amount
-        + charges_before - payments_before
+        + charges_before + unpaid_product_charges_before - payments_before
     )
 
     payments_during_month = (
