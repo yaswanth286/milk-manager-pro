@@ -314,6 +314,85 @@ def delete_product(
         )
 
 
+
+
+# ---------------------------------------------------------------------------
+# PRODUCT PRICE HISTORY (one common price per product for every customer)
+# ---------------------------------------------------------------------------
+
+@router.get("/{product_id}/rates", response_model=List[schemas.ProductRateHistoryOut])
+def get_product_rate_history(
+    product_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    _get_product(db, product_id)
+    return (
+        db.query(models.ProductRateHistory)
+        .filter(models.ProductRateHistory.product_id == product_id)
+        .order_by(models.ProductRateHistory.effective_from.desc())
+        .all()
+    )
+
+
+@router.post("/{product_id}/rates", response_model=schemas.ProductRateHistoryOut, status_code=status.HTTP_201_CREATED)
+def add_product_rate(
+    product_id: int,
+    payload: schemas.ProductRateCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    _get_product(db, product_id)
+    existing = db.query(models.ProductRateHistory).filter(
+        models.ProductRateHistory.product_id == product_id,
+        models.ProductRateHistory.effective_from == payload.effective_from,
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="A price already exists for this product on that effective date.",
+        )
+
+    record = models.ProductRateHistory(
+        product_id=product_id,
+        **payload.model_dump(),
+    )
+    db.add(record)
+    try:
+        db.commit()
+        db.refresh(record)
+        return record
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A price already exists for this effective date.")
+
+
+@router.get("/{product_id}/rates/current")
+def get_product_effective_rate(
+    product_id: int,
+    for_date: date_type = Query(default_factory=date_type.today),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    product = _get_product(db, product_id)
+    record = (
+        db.query(models.ProductRateHistory)
+        .filter(
+            models.ProductRateHistory.product_id == product_id,
+            models.ProductRateHistory.effective_from <= for_date,
+        )
+        .order_by(models.ProductRateHistory.effective_from.desc())
+        .first()
+    )
+    return {
+        "product_id": product_id,
+        "product_name": product.name,
+        "for_date": for_date,
+        "price_per_unit": float(record.price_per_unit) if record else None,
+        "effective_from": record.effective_from if record else None,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Sale endpoints
 # ---------------------------------------------------------------------------
@@ -416,9 +495,25 @@ def create_sale(
         )
 
     try:
+        rate_record = (
+            db.query(models.ProductRateHistory)
+            .filter(
+                models.ProductRateHistory.product_id == payload.product_id,
+                models.ProductRateHistory.effective_from <= payload.sale_date,
+            )
+            .order_by(models.ProductRateHistory.effective_from.desc())
+            .first()
+        )
+        if not rate_record:
+            raise HTTPException(
+                status_code=400,
+                detail=f"No price is configured for {product.name} on {payload.sale_date}. Add a price in Settings first.",
+            )
+
         sale_data = payload.model_dump()
+        sale_data["price_per_unit"] = float(rate_record.price_per_unit)
         sale_data["total_amount"] = round(
-            payload.quantity * payload.price_per_unit,
+            payload.quantity * sale_data["price_per_unit"],
             2
         )
         sale = models.ProductSale(**sale_data)
