@@ -795,7 +795,6 @@ function SaleForm({ initial, products, customers, onSaved }) {
           style={{ width: '100%', textAlign: 'left' }}
           placeholder="e.g. 180"
           value={form.price_per_unit}
-          value={form.price_per_unit}
           readOnly
           required
         />
