@@ -27,3 +27,13 @@ export const updateSale = (id, payload) =>
 
 export const deleteSale = (id) =>
   api.delete(`/products/sales/${id}`).then((r) => r.data);
+
+
+export const getProductRateHistory = (id) =>
+  api.get(`/products/${id}/rates`).then((r) => r.data);
+
+export const addProductRate = (id, payload) =>
+  api.post(`/products/${id}/rates`, payload).then((r) => r.data);
+
+export const getProductEffectiveRate = (id, forDate) =>
+  api.get(`/products/${id}/rates/current`, { params: { for_date: forDate } }).then((r) => r.data);
