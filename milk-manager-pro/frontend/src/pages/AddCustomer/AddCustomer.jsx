@@ -25,24 +25,11 @@ const QTY_PRESETS = [
 ];
 
 function QtyPicker({ value, onChange }) {
-  const numVal  = Number(value) || 0;
-  const isPreset = QTY_PRESETS.some((p) => Number(p.value) === numVal && value !== '');
-  const inputRef = React.useRef(null);
-
-  // Prevent mouse-wheel from silently changing the quantity
-  React.useEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    const block = (e) => e.preventDefault();
-    el.addEventListener('wheel', block, { passive: false });
-    return () => el.removeEventListener('wheel', block);
-  }, []);
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {/* Preset chips — 2 rows on mobile, wraps naturally */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {QTY_PRESETS.map((p) => (
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      {QTY_PRESETS.map((p) => {
+        const selected = Number(value) === Number(p.value) && value !== '';
+        return (
           <button
             key={p.value}
             type="button"
@@ -51,45 +38,19 @@ function QtyPicker({ value, onChange }) {
               padding: '5px 11px',
               borderRadius: 20,
               border: '1.5px solid',
-              borderColor:
-                Number(value) === Number(p.value) && value !== ''
-                  ? 'var(--color-primary)'
-                  : 'var(--color-border)',
-              background:
-                Number(value) === Number(p.value) && value !== ''
-                  ? 'var(--color-primary)'
-                  : 'transparent',
-              color:
-                Number(value) === Number(p.value) && value !== ''
-                  ? '#fff'
-                  : 'inherit',
+              borderColor: selected ? 'var(--color-primary)' : 'var(--color-border)',
+              background: selected ? 'var(--color-primary)' : 'transparent',
+              color: selected ? '#fff' : 'inherit',
               cursor: 'pointer',
               fontSize: '0.82rem',
-              fontWeight: Number(value) === Number(p.value) && value !== '' ? 700 : 400,
+              fontWeight: selected ? 700 : 400,
               transition: 'all 0.12s',
             }}
           >
             {p.label}
           </button>
-        ))}
-      </div>
-
-      {/* Free-entry input */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <input
-          ref={inputRef}
-          type="number"
-          inputMode="decimal"
-          step="0.001"
-          min="0"
-          className="form-control qty-safe-input"
-          placeholder="Other (e.g. 1.3)"
-          value={isPreset ? '' : value}
-          onChange={(e) => onChange(e.target.value)}
-          style={{ maxWidth: 160 }}
-        />
-        <span className="text-sm text-muted">litres</span>
-      </div>
+        );
+      })}
     </div>
   );
 }
