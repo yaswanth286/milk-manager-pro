@@ -219,6 +219,7 @@ class ProductSaleCreate(BaseModel):
     quantity: float = Field(gt=0, allow_inf_nan=False)
     unit: str
     price_per_unit: float = Field(ge=0, allow_inf_nan=False)
+    is_paid: bool = False
     remarks: Optional[str] = None
 
 
@@ -227,6 +228,7 @@ class ProductSaleUpdate(BaseModel):
     quantity: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     unit: Optional[str] = None
     price_per_unit: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
+    is_paid: Optional[bool] = None
     remarks: Optional[str] = None
 
 
@@ -243,6 +245,7 @@ class ProductSaleOut(BaseModel):
     unit: str
     price_per_unit: float
     total_amount: float
+    is_paid: bool = False
     remarks: Optional[str] = None
     created_at: datetime
 
