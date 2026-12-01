@@ -283,8 +283,8 @@ class ProductSale(Base):
     quantity    = Column(Float, nullable=False)
     unit        = Column(String(20), nullable=False)  # snapshot of unit at sale time
 
-    # Selling price **per unit** at the time of the sale (not a global default).
-    # e.g. ₹180 per kg. Stored as a snapshot so historical bills stay accurate.
+    # Common product price per unit at the time of sale. Stored as a snapshot
+    # so historical bills stay accurate when the shared price changes later.
     price_per_unit = Column(Float, nullable=False)
 
     # Pre-computed total = quantity × price_per_unit (stored for fast queries).
