@@ -14,7 +14,8 @@ export default function CustomerDetails() {
   const now = new Date();
   const [year,        setYear]        = useState(now.getFullYear());
   const [month,       setMonth]       = useState(now.getMonth() + 1);
-  const [customer,    setCustomer]    = useState(null);\n  const [effectiveRate, setEffectiveRate] = useState(null);
+  const [customer,    setCustomer]    = useState(null);
+  const [effectiveRate, setEffectiveRate] = useState(null);
   const [consumption, setConsumption] = useState(null);
   const [loading,     setLoading]     = useState(true);
 
@@ -25,7 +26,8 @@ export default function CustomerDetails() {
 
   useEffect(() => {
     if (!id) return;
-    getCustomer(id).then(setCustomer);\n    getCustomerEffectiveRate(id, todayISO()).then(setEffectiveRate).catch(() => setEffectiveRate(null));
+    getCustomer(id).then(setCustomer);
+    getCustomerEffectiveRate(id, todayISO()).then(setEffectiveRate).catch(() => setEffectiveRate(null));
   }, [id]);
 
   useEffect(() => {
