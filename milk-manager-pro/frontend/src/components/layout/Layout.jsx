@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Users, Sun as SunIcon, Receipt, Menu, X,
   Search, LogOut, ChevronsLeft, ChevronsRight, Droplets,
-  LayoutDashboard, ShoppingCart,
+  LayoutDashboard, ShoppingCart, Settings as SettingsIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usePageHeaderContext } from '../../context/PageHeaderContext';
@@ -18,10 +18,11 @@ const NAV_ITEMS = [
   { to: '/delivery/morning', label: 'Delivery',       icon: SunIcon, matchPrefix: '/delivery' },
   { to: '/bills',            label: 'Bills',          icon: Receipt },
   { to: '/products',         label: 'Other Products', icon: ShoppingCart },
+  { to: '/settings',         label: 'Settings',       icon: SettingsIcon },
 ];
 
 // Mobile bottom bar — all 5 items
-const MOBILE_NAV = NAV_ITEMS;
+const MOBILE_NAV = NAV_ITEMS.filter((item) => item.to !== '/settings');
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -247,25 +248,6 @@ export default function Layout() {
                   <item.icon size={18} /> {item.label}
                 </NavLink>
               ))}
-
-              {/* Settings link in drawer */}
-              <NavLink
-                to="/settings"
-                onClick={() => setDrawerOpen(false)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 12,
-                  padding: '12px 10px', borderRadius: 10,
-                  fontWeight: 600, fontSize: '0.92rem',
-                  color: location.pathname === '/settings'
-                    ? 'var(--color-primary-dark)'
-                    : 'var(--color-text-muted)',
-                  background: location.pathname === '/settings'
-                    ? 'var(--color-primary-light)'
-                    : 'transparent',
-                }}
-              >
-                ⚙ Settings
-              </NavLink>
 
               <div style={{
                 marginTop: 'auto', paddingTop: 14,
