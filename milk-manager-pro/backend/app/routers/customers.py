@@ -564,17 +564,19 @@ def add_customer_rate(
         models.CustomerRateHistory.customer_id == customer_id,
         models.CustomerRateHistory.effective_from == payload.effective_from,
     ).first()
-    if existing:
-        raise HTTPException(
-            status_code=409,
-            detail="A customer rate change already exists for this effective date.",
-        )
 
-    record = models.CustomerRateHistory(
-        customer_id=customer_id,
-        **payload.model_dump(),
-    )
-    db.add(record)
+    if existing:
+        # Allow correcting a rate entered for the same effective date.
+        # Delivery rows keep their own rate_applied snapshots.
+        existing.rate_per_litre = payload.rate_per_litre
+        record = existing
+    else:
+        record = models.CustomerRateHistory(
+            customer_id=customer_id,
+            **payload.model_dump(),
+        )
+        db.add(record)
+
     db.commit()
     db.refresh(record)
     return record
