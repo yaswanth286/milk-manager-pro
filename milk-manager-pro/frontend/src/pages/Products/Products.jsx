@@ -17,6 +17,7 @@ import { useToast } from '../../context/ToastContext';
 import {
   listProducts, createProduct, updateProduct,
   listSales, createSale, updateSale, deleteSale, getProductEffectiveRate,
+  addProductRate,
 } from '../../services/productService';
 import { listCustomers } from '../../services/customerService';
 import { formatCurrency, formatDateShort, todayISO } from '../../utils/format';
@@ -205,6 +206,8 @@ function ProductForm({ initial, onSaved }) {
     unit: initial?.unit || 'kg',
     notes: initial?.notes || '',
   });
+  const [price, setPrice] = useState('');
+  const [priceDate, setPriceDate] = useState(todayISO());
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -243,15 +246,26 @@ function ProductForm({ initial, onSaved }) {
     setSaving(true);
 
     try {
+      let savedProduct;
       if (initial?.id) {
-        await updateProduct(initial.id, payload);
-        toast.success('Product updated successfully');
+        savedProduct = await updateProduct(initial.id, payload);
       } else {
-        const response = await createProduct(payload);
-        console.log('Created product:', response);
-        toast.success('Product added successfully');
+        savedProduct = await createProduct(payload);
       }
 
+      if (price.trim() !== '') {
+        const numericPrice = Number(price);
+        if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+          setError('Enter a valid product price.');
+          return;
+        }
+        await addProductRate(savedProduct.id, {
+          price_per_unit: numericPrice,
+          effective_from: priceDate,
+        });
+      }
+
+      toast.success(initial?.id ? 'Product updated successfully' : 'Product added successfully');
       await onSaved();
 
     } catch (err) {
@@ -332,6 +346,35 @@ function ProductForm({ initial, onSaved }) {
           placeholder="Custom unit (packet, bottle, etc.)"
           required
         />
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label>{initial ? 'Add new price (optional)' : 'Starting price (optional)'}</label>
+          <input
+            className="form-control"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="Enter price"
+          />
+        </div>
+        <div className="form-group">
+          <label>Price effective from</label>
+          <input
+            className="form-control"
+            type="date"
+            value={priceDate}
+            onChange={(e) => setPriceDate(e.target.value)}
+            disabled={!price.trim()}
+          />
+        </div>
+      </div>
+      <div className="form-hint mb-12">
+        Price is shared by all customers. Previous sales keep their original price. You can also manage price history in Settings.
       </div>
 
       <div className="form-group">
