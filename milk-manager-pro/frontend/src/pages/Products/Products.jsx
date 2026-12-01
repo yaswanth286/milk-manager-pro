@@ -639,7 +639,13 @@ function SaleForm({ initial, products, customers, onSaved }) {
 
   useEffect(() => {
     if (!form.product_id) return;
-    if (isEdit && form.sale_date === initial.sale_date) return;
+    if (isEdit && form.sale_date === initial.sale_date) {
+      setForm((current) => ({
+        ...current,
+        price_per_unit: String(initial.price_per_unit),
+      }));
+      return;
+    }
     let active = true;
     getProductEffectiveRate(form.product_id, form.sale_date)
       .then((result) => {
