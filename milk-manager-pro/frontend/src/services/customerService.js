@@ -34,3 +34,6 @@ export const getCustomerRateHistory = (id) =>
 
 export const addCustomerRate = (id, payload) =>
   api.post(`/customers/${id}/rates`, payload).then((res) => res.data);
+
+export const getCustomerEffectiveRate = (id, forDate) =>
+  api.get(`/customers/${id}/rates/current`, { params: { for_date: forDate } }).then((res) => res.data);
