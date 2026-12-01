@@ -16,7 +16,7 @@ import { todayISO } from '../../utils/format';
 import { listProducts, getProductRateHistory, addProductRate } from '../../services/productService';
 
 export default function Settings() {
-  usePageHeader('Settings', 'Account, appearance and milk pricing');
+  usePageHeader('Settings', 'Account, appearance and pricing management');
   const { user, logout } = useAuth();
   const toast = useToast();
 
