@@ -512,8 +512,13 @@ def create_sale(
 
         sale_data = payload.model_dump()
         sale_data["price_per_unit"] = float(rate_record.price_per_unit)
+        quantity_in_base_unit = (
+            payload.quantity / 1000
+            if product.unit.lower() == "kg" and payload.unit.lower() == "g"
+            else payload.quantity
+        )
         sale_data["total_amount"] = round(
-            payload.quantity * sale_data["price_per_unit"],
+            quantity_in_base_unit * sale_data["price_per_unit"],
             2
         )
         sale = models.ProductSale(**sale_data)
@@ -626,9 +631,14 @@ def update_sale(
                 )
             sale.price_per_unit = float(rate_record.price_per_unit)
 
-        if "quantity" in updates or date_changed:
+        if "quantity" in updates or "unit" in updates or date_changed:
+            quantity_in_base_unit = (
+                sale.quantity / 1000
+                if sale.product and sale.product.unit.lower() == "kg" and sale.unit.lower() == "g"
+                else sale.quantity
+            )
             sale.total_amount = round(
-                sale.quantity * sale.price_per_unit,
+                quantity_in_base_unit * sale.price_per_unit,
                 2
             )
 
