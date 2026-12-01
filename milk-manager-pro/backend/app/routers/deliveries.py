@@ -29,6 +29,40 @@ from app.database import get_db
 
 router = APIRouter(prefix="/deliveries", tags=["Deliveries"])
 
+def _rate_for_delivery(db: Session, customer: models.Customer, delivery_date: date_type) -> float:
+    """
+    Resolve the rate effective on the delivery date.
+
+    Customer override takes priority. A NULL override explicitly returns
+    the customer to the default rate. If no history exists for that date,
+    retain the legacy customer rate as a safe migration fallback.
+    """
+    override = (
+        db.query(models.CustomerRateHistory)
+        .filter(
+            models.CustomerRateHistory.customer_id == customer.id,
+            models.CustomerRateHistory.effective_from <= delivery_date,
+        )
+        .order_by(models.CustomerRateHistory.effective_from.desc())
+        .first()
+    )
+
+    if override and override.rate_per_litre is not None:
+        return float(override.rate_per_litre)
+
+    default_rate = (
+        db.query(models.MilkRateHistory)
+        .filter(models.MilkRateHistory.effective_from <= delivery_date)
+        .order_by(models.MilkRateHistory.effective_from.desc())
+        .first()
+    )
+
+    if default_rate:
+        return float(default_rate.rate_per_litre)
+
+    return float(customer.price_per_litre or 0.0)
+
+
 
 def _build_shift_view(db: Session, shift: models.Shift, target_date: date_type):
     """
@@ -197,7 +231,7 @@ def mark_delivery(
             actual_quantity  = actual_qty,
             extra_quantity   = extra_qty,
             status           = payload.status,
-            rate_applied     = customer.price_per_litre,  # snapshot at creation time
+            rate_applied     = _rate_for_delivery(db, customer, payload.date),  # date-effective snapshot
             notes            = payload.notes,
         )
         db.add(delivery)
@@ -263,7 +297,7 @@ def create_delivery(
     delivery = models.Delivery(
         **payload.model_dump(),
         extra_quantity=extra_qty,
-        rate_applied=customer.price_per_litre,
+        rate_applied=_rate_for_delivery(db, customer, payload.date),
     )
     db.add(delivery)
     db.commit()
