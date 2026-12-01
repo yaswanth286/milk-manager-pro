@@ -10,6 +10,7 @@ import {
   addDefaultRate,
   getCustomerRateHistory,
   addCustomerRate,
+  getCustomRateCustomers,
 } from '../../services/customerService';
 import { todayISO } from '../../utils/format';
 import { listProducts, getProductRateHistory, addProductRate } from '../../services/productService';
@@ -30,6 +31,7 @@ export default function Settings() {
   const [useDefault, setUseDefault] = useState(false);
   const [savingDefault, setSavingDefault] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(false);
+  const [customRateCustomers, setCustomRateCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [selectedProductId, setSelectedProductId] = useState('');
   const [productHistory, setProductHistory] = useState([]);
@@ -43,11 +45,12 @@ export default function Settings() {
   };
 
   useEffect(() => {
-    Promise.all([listCustomers(), getDefaultRateHistory(), listProducts(true)])
-      .then(([customerRows, rateRows, productRows]) => {
+    Promise.all([listCustomers(), getDefaultRateHistory(), listProducts(true), getCustomRateCustomers()])
+      .then(([customerRows, rateRows, productRows, customRows]) => {
         setCustomers(customerRows);
         setDefaultHistory(rateRows);
         setProducts(productRows);
+        setCustomRateCustomers(customRows);
         if (customerRows.length) setSelectedCustomerId(String(customerRows[0].id));
         if (productRows.length) setSelectedProductId(String(productRows[0].id));
       })
@@ -216,6 +219,31 @@ export default function Settings() {
         )}
       </div>
 
+
+
+      <div className="card mb-12">
+        <div className="flex-gap section-title" style={{ margin: '0 0 8px' }}>
+          <Users size={16} /> Customers on Custom Milk Rates
+        </div>
+        {customRateCustomers.length === 0 ? (
+          <p className="text-sm text-muted">No customers currently have a custom milk rate.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead><tr><th>Customer</th><th>Custom rate</th><th>Since</th></tr></thead>
+              <tbody>
+                {customRateCustomers.map((customer) => (
+                  <tr key={customer.customer_id}>
+                    <td>{customer.customer_name}</td>
+                    <td>₹{Number(customer.rate_per_litre).toFixed(2)}/L</td>
+                    <td>{customer.effective_from}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       <div className="card mb-12">
         <div className="flex-gap section-title" style={{ margin: '0 0 8px' }}>
