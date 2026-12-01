@@ -445,3 +445,94 @@ def get_customer_consumption(
         "total_payments_ever": round(total_payments, 2),
         "current_balance": compute_current_balance(db, customer),
     }
+
+
+# ---------------------------------------------------------------------------
+# MILK RATE MANAGEMENT
+# ---------------------------------------------------------------------------
+
+@router.get("/rates/default/history", response_model=List[schemas.MilkRateHistoryOut])
+def get_default_rate_history(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    return (
+        db.query(models.MilkRateHistory)
+        .order_by(models.MilkRateHistory.effective_from.desc())
+        .all()
+    )
+
+
+@router.post("/rates/default", response_model=schemas.MilkRateHistoryOut, status_code=201)
+def add_default_rate(
+    payload: schemas.DefaultMilkRateCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    existing = db.query(models.MilkRateHistory).filter(
+        models.MilkRateHistory.effective_from == payload.effective_from
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="A default rate already exists for this effective date.",
+        )
+
+    record = models.MilkRateHistory(**payload.model_dump())
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+@router.get("/{customer_id}/rates", response_model=List[schemas.CustomerMilkRateHistoryOut])
+def get_customer_rate_history(
+    customer_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    customer = db.query(models.Customer).filter(
+        models.Customer.id == customer_id
+    ).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    return (
+        db.query(models.CustomerRateHistory)
+        .filter(models.CustomerRateHistory.customer_id == customer_id)
+        .order_by(models.CustomerRateHistory.effective_from.desc())
+        .all()
+    )
+
+
+@router.post("/{customer_id}/rates", response_model=schemas.CustomerMilkRateHistoryOut, status_code=201)
+def add_customer_rate(
+    customer_id: int,
+    payload: schemas.CustomerMilkRateCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    customer = db.query(models.Customer).filter(
+        models.Customer.id == customer_id
+    ).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    existing = db.query(models.CustomerRateHistory).filter(
+        models.CustomerRateHistory.customer_id == customer_id,
+        models.CustomerRateHistory.effective_from == payload.effective_from,
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="A customer rate change already exists for this effective date.",
+        )
+
+    record = models.CustomerRateHistory(
+        customer_id=customer_id,
+        **payload.model_dump(),
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
