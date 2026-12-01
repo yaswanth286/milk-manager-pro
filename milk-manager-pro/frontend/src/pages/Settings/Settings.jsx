@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { User, Palette, IndianRupee, Users } from 'lucide-react';
+import { User, Palette, IndianRupee, Users, Package } from 'lucide-react';
 import { usePageHeader } from '../../context/PageHeaderContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -12,6 +12,7 @@ import {
   addCustomerRate,
 } from '../../services/customerService';
 import { todayISO } from '../../utils/format';
+import { listProducts, getProductRateHistory, addProductRate } from '../../services/productService';
 
 export default function Settings() {
   usePageHeader('Settings', 'Account, appearance and milk pricing');
@@ -29,6 +30,12 @@ export default function Settings() {
   const [useDefault, setUseDefault] = useState(false);
   const [savingDefault, setSavingDefault] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(false);
+  const [products, setProducts] = useState([]);
+  const [selectedProductId, setSelectedProductId] = useState('');
+  const [productHistory, setProductHistory] = useState([]);
+  const [productPrice, setProductPrice] = useState('');
+  const [productDate, setProductDate] = useState(todayISO());
+  const [savingProduct, setSavingProduct] = useState(false);
 
   const loadDefaultHistory = async () => {
     const rows = await getDefaultRateHistory();
@@ -36,13 +43,15 @@ export default function Settings() {
   };
 
   useEffect(() => {
-    Promise.all([listCustomers(), getDefaultRateHistory()])
-      .then(([customerRows, rateRows]) => {
+    Promise.all([listCustomers(), getDefaultRateHistory(), listProducts(true)])
+      .then(([customerRows, rateRows, productRows]) => {
         setCustomers(customerRows);
         setDefaultHistory(rateRows);
+        setProducts(productRows);
         if (customerRows.length) setSelectedCustomerId(String(customerRows[0].id));
+        if (productRows.length) setSelectedProductId(String(productRows[0].id));
       })
-      .catch(() => toast.error('Unable to load milk rate settings.'));
+      .catch(() => toast.error('Unable to load pricing settings.'));
   }, []);
 
   useEffect(() => {
@@ -96,6 +105,40 @@ export default function Settings() {
       toast.error(err.response?.data?.detail || 'Unable to save customer rate.');
     } finally {
       setSavingCustomer(false);
+    }
+  };
+
+
+  useEffect(() => {
+    if (!selectedProductId) {
+      setProductHistory([]);
+      return;
+    }
+    getProductRateHistory(selectedProductId)
+      .then(setProductHistory)
+      .catch(() => toast.error('Unable to load product price history.'));
+  }, [selectedProductId]);
+
+  const handleProductPrice = async (e) => {
+    e.preventDefault();
+    const value = Number(productPrice);
+    if (!Number.isFinite(value) || value < 0) {
+      toast.error('Enter a valid product price.');
+      return;
+    }
+    setSavingProduct(true);
+    try {
+      await addProductRate(selectedProductId, {
+        price_per_unit: value,
+        effective_from: productDate,
+      });
+      setProductPrice('');
+      setProductHistory(await getProductRateHistory(selectedProductId));
+      toast.success('Product price saved. It will apply to all customers from the selected date.');
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Unable to save product price.');
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -170,6 +213,68 @@ export default function Settings() {
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+
+      <div className="card mb-12">
+        <div className="flex-gap section-title" style={{ margin: '0 0 8px' }}>
+          <Package size={16} /> Other Products Pricing
+        </div>
+        <p className="text-sm text-muted">
+          Each product has one common price for every customer. A new price applies only to sales dated on or after its effective date. Previous sales keep their saved price.
+        </p>
+        {products.length === 0 ? (
+          <p className="text-sm text-muted">Add a product first in Other Products to manage its price.</p>
+        ) : (
+          <>
+            <div className="form-group">
+              <label>Product</label>
+              <select className="form-control" value={selectedProductId}
+                onChange={(e) => setSelectedProductId(e.target.value)}>
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>{product.name} ({product.unit})</option>
+                ))}
+              </select>
+            </div>
+            {selectedProductId && (
+              <>
+                <form onSubmit={handleProductPrice}>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label>Common price (₹ per {products.find((p) => String(p.id) === String(selectedProductId))?.unit || 'unit'})</label>
+                      <input className="form-control" type="number" min="0" step="0.01"
+                        value={productPrice} onChange={(e) => setProductPrice(e.target.value)}
+                        placeholder="Enter selling price" required />
+                    </div>
+                    <div className="form-group">
+                      <label>Effective from</label>
+                      <input className="form-control" type="date" value={productDate}
+                        onChange={(e) => setProductDate(e.target.value)} required />
+                    </div>
+                  </div>
+                  <button className="btn btn-primary btn-block" disabled={savingProduct}>
+                    {savingProduct ? 'Saving…' : 'Add Product Price'}
+                  </button>
+                </form>
+                <div className="section-title mt-16">Price history</div>
+                {productHistory.length === 0 ? (
+                  <p className="text-sm text-muted">No price has been configured for this product yet. Add its starting price above before recording sales.</p>
+                ) : (
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead><tr><th>Effective from</th><th>Common price</th></tr></thead>
+                      <tbody>
+                        {productHistory.map((row) => (
+                          <tr key={row.id}><td>{row.effective_from}</td><td>₹{Number(row.price_per_unit).toFixed(2)}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </>
         )}
       </div>
 
