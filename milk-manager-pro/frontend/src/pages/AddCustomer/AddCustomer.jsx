@@ -358,15 +358,10 @@ export default function AddCustomer() {
               </select>
             </div>
             <div className="form-group">
-              <label>Price per Litre (₹)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                className="form-control"
-                value={form.price_per_litre}
-                onChange={(e) => setField('price_per_litre', e.target.value)}
-              />
+              <label>Milk Rate</label>
+              <div className="form-control" style={{ color: 'var(--color-text-muted)', minHeight: 42 }}>
+                Managed from Settings · default rate applies unless a custom rate is added
+              </div>
             </div>
           </div>
 
