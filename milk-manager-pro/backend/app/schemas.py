@@ -359,3 +359,17 @@ class CustomerMilkRateHistoryOut(BaseModel):
     rate_per_litre: Optional[float] = None
     effective_from: date
     created_at: datetime
+
+
+class ProductRateCreate(BaseModel):
+    price_per_unit: float = Field(ge=0, allow_inf_nan=False)
+    effective_from: date
+
+
+class ProductRateHistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    product_id: int
+    price_per_unit: float
+    effective_from: date
+    created_at: datetime
