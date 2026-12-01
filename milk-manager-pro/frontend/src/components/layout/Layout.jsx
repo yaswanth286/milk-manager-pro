@@ -11,7 +11,7 @@ import { usePageHeaderContext } from '../../context/PageHeaderContext';
 import PageTransition from '../ui/PageTransition';
 import ThemeToggle from '../ui/ThemeToggle';
 
-// The 5 sections the owner uses
+// Main sections used by the owner
 const NAV_ITEMS = [
   { to: '/dashboard',        label: 'Dashboard',      icon: LayoutDashboard },
   { to: '/customers',        label: 'Customers',      icon: Users },
@@ -21,7 +21,7 @@ const NAV_ITEMS = [
   { to: '/settings',         label: 'Settings',       icon: SettingsIcon },
 ];
 
-// Mobile bottom bar — all 5 items
+// Mobile bottom bar — primary sections; Settings remains in the sidebar and drawer
 const MOBILE_NAV = NAV_ITEMS.filter((item) => item.to !== '/settings');
 
 export default function Layout() {
