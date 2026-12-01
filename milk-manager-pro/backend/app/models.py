@@ -297,3 +297,47 @@ class ProductSale(Base):
 
     customer = relationship("Customer", backref="product_sales")
     product  = relationship("Product",  back_populates="sales")
+
+
+# ---------------------------------------------------------------------------
+# MILK RATE HISTORY
+# ---------------------------------------------------------------------------
+
+class MilkRateHistory(Base):
+    """Default milk rate timeline. Applies to customers without an override."""
+
+    __tablename__ = "milk_rate_history"
+    __table_args__ = (
+        UniqueConstraint("effective_from", name="uq_milk_rate_effective_from"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    rate_per_litre = Column(Float, nullable=False)
+    effective_from = Column(Date, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class CustomerRateHistory(Base):
+    """
+    Customer-specific rate timeline.
+
+    A NULL rate_per_litre means the customer switches back to the default
+    milk rate from effective_from onward.
+    """
+
+    __tablename__ = "customer_rate_history"
+    __table_args__ = (
+        UniqueConstraint(
+            "customer_id", "effective_from",
+            name="uq_customer_rate_effective_from",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(
+        Integer, ForeignKey("customers.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    rate_per_litre = Column(Float, nullable=True)
+    effective_from = Column(Date, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
