@@ -16,7 +16,7 @@ import { usePageHeader } from '../../context/PageHeaderContext';
 import { useToast } from '../../context/ToastContext';
 import {
   listProducts, createProduct, updateProduct,
-  listSales, createSale, updateSale, deleteSale,
+  listSales, createSale, updateSale, deleteSale, getProductEffectiveRate,
 } from '../../services/productService';
 import { listCustomers } from '../../services/customerService';
 import { formatCurrency, formatDateShort, todayISO } from '../../utils/format';
@@ -637,6 +637,23 @@ function SaleForm({ initial, products, customers, onSaved }) {
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
+  useEffect(() => {
+    if (!form.product_id) return;
+    if (isEdit && form.sale_date === initial.sale_date) return;
+    let active = true;
+    getProductEffectiveRate(form.product_id, form.sale_date)
+      .then((result) => {
+        if (active) setForm((current) => ({
+          ...current,
+          price_per_unit: result.price_per_unit == null ? '' : String(result.price_per_unit),
+        }));
+      })
+      .catch(() => {
+        if (active) setForm((current) => ({ ...current, price_per_unit: '' }));
+      });
+    return () => { active = false; };
+  }, [form.product_id, form.sale_date, isEdit, initial?.sale_date]);
+
   /* When product changes, update the unit */
   const handleProductChange = (productId) => {
     const p = products.find((pr) => String(pr.id) === String(productId));
@@ -778,11 +795,12 @@ function SaleForm({ initial, products, customers, onSaved }) {
           style={{ width: '100%', textAlign: 'left' }}
           placeholder="e.g. 180"
           value={form.price_per_unit}
-          onChange={(e) => set('price_per_unit', e.target.value)}
+          value={form.price_per_unit}
+          readOnly
           required
         />
         <div className="form-hint">
-          This price applies only to this transaction.
+          Common product price for all customers, based on the purchase date. Manage price changes in Settings.
         </div>
       </div>
 
