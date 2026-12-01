@@ -415,16 +415,13 @@ def create_sale(
             detail="Price per unit cannot be negative."
         )
 
-    if payload.total_amount < 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Total amount cannot be negative."
-        )
-
     try:
-        sale = models.ProductSale(
-            **payload.model_dump()
+        sale_data = payload.model_dump()
+        sale_data["total_amount"] = round(
+            payload.quantity * payload.price_per_unit,
+            2
         )
+        sale = models.ProductSale(**sale_data)
 
         db.add(sale)
         db.commit()
@@ -509,18 +506,17 @@ def update_sale(
             detail="Price per unit cannot be negative."
         )
 
-    if (
-        "total_amount" in updates
-        and updates["total_amount"] < 0
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Total amount cannot be negative."
-        )
-
     try:
         for field, value in updates.items():
             setattr(sale, field, value)
+
+        # Never trust a client-supplied total. Recalculate whenever
+        # quantity or price changes, using the final values on the sale.
+        if "quantity" in updates or "price_per_unit" in updates:
+            sale.total_amount = round(
+                sale.quantity * sale.price_per_unit,
+                2
+            )
 
         db.commit()
         db.refresh(sale)
