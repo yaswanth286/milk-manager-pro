@@ -236,6 +236,11 @@ function ProductForm({ initial, onSaved }) {
       return;
     }
 
+    if (price.trim() !== '' && (!Number.isFinite(Number(price)) || Number(price) < 0)) {
+      setError('Enter a valid product price.');
+      return;
+    }
+
     const payload = {
       name,
       unit,
@@ -254,13 +259,8 @@ function ProductForm({ initial, onSaved }) {
       }
 
       if (price.trim() !== '') {
-        const numericPrice = Number(price);
-        if (!Number.isFinite(numericPrice) || numericPrice < 0) {
-          setError('Enter a valid product price.');
-          return;
-        }
         await addProductRate(savedProduct.id, {
-          price_per_unit: numericPrice,
+          price_per_unit: Number(price),
           effective_from: priceDate,
         });
       }
