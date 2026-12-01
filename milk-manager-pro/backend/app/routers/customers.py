@@ -536,3 +536,57 @@ def add_customer_rate(
     db.commit()
     db.refresh(record)
     return record
+
+
+@router.get("/{customer_id}/rates/current")
+def get_customer_effective_rate(
+    customer_id: int,
+    for_date: date = Query(default_factory=date.today),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    customer = db.query(models.Customer).filter(
+        models.Customer.id == customer_id
+    ).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    override = (
+        db.query(models.CustomerRateHistory)
+        .filter(
+            models.CustomerRateHistory.customer_id == customer_id,
+            models.CustomerRateHistory.effective_from <= for_date,
+        )
+        .order_by(models.CustomerRateHistory.effective_from.desc())
+        .first()
+    )
+
+    if override and override.rate_per_litre is not None:
+        return {
+            "customer_id": customer_id,
+            "for_date": for_date,
+            "rate_per_litre": float(override.rate_per_litre),
+            "rate_type": "custom",
+        }
+
+    default_rate = (
+        db.query(models.MilkRateHistory)
+        .filter(models.MilkRateHistory.effective_from <= for_date)
+        .order_by(models.MilkRateHistory.effective_from.desc())
+        .first()
+    )
+
+    if default_rate:
+        return {
+            "customer_id": customer_id,
+            "for_date": for_date,
+            "rate_per_litre": float(default_rate.rate_per_litre),
+            "rate_type": "default",
+        }
+
+    return {
+        "customer_id": customer_id,
+        "for_date": for_date,
+        "rate_per_litre": float(customer.price_per_litre or 0.0),
+        "rate_type": "legacy",
+    }
