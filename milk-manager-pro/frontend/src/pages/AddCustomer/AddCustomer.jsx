@@ -180,8 +180,8 @@ export default function AddCustomer() {
       setError('Please enable at least one delivery shift.');
       return;
     }
-    if (!isEdit && milkRateType === 'default' && applicableDefaultRate == null) {
-      setError('No default milk rate is configured for this start date. Add a default rate in Settings or choose a custom rate.');
+    if (!isEdit && applicableDefaultRate == null) {
+      setError('No default milk rate is configured for this start date. Add a default rate in Settings first.');
       return;
     }
     const initialMilkRate = isEdit
