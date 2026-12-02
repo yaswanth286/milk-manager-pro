@@ -32,8 +32,15 @@ def ensure_products_schema():
     from app.database import Base
     Base.metadata.create_all(bind=engine)
 
-    # Partial unique index on product_code (non-null values only)
+    # Add the paid flag to existing product_sales tables. create_all()
+    # creates missing tables but does not add columns to existing tables.
     with engine.begin() as conn:
+        conn.execute(text("""
+            ALTER TABLE product_sales
+            ADD COLUMN IF NOT EXISTS is_paid BOOLEAN NOT NULL DEFAULT FALSE
+        """))
+
+        # Partial unique index on product_code (non-null values only)
         conn.execute(text("""
             CREATE UNIQUE INDEX IF NOT EXISTS uq_products_product_code
             ON products (product_code)
