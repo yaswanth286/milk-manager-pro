@@ -41,5 +41,5 @@ export function HomeRedirect() {
     return <Navigate to="/login" replace />;
   }
 
-  return <Navigate to="/dashboard" replace />;
+  return <Navigate to="/customers" replace />;
 }
