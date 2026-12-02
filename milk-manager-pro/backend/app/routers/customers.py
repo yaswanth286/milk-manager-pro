@@ -269,6 +269,12 @@ def get_customer_record_summary(
         .filter(models.MonthlyBill.customer_id == customer_id)
         .scalar()
     )
+    product_sale_count = (
+        db.query(func.count(models.ProductSale.id))
+        .filter(models.ProductSale.customer_id == customer_id)
+        .scalar()
+    )
+    current_balance = compute_current_balance(db, customer)
 
     return {
         "customer_id": customer_id,
@@ -277,8 +283,14 @@ def get_customer_record_summary(
         "delivery_count": delivery_count,
         "payment_count": payment_count,
         "bill_count": bill_count,
+        "product_sale_count": product_sale_count,
+        "current_balance": current_balance,
         "can_permanent_delete": (
-            delivery_count == 0 and payment_count == 0 and bill_count == 0
+            delivery_count == 0
+            and payment_count == 0
+            and bill_count == 0
+            and product_sale_count == 0
+            and abs(current_balance) < 0.01
         ),
     }
 
@@ -329,16 +341,40 @@ def permanent_delete_customer(
         .filter(models.MonthlyBill.customer_id == customer_id)
         .scalar()
     )
+    product_sale_count = (
+        db.query(func.count(models.ProductSale.id))
+        .filter(models.ProductSale.customer_id == customer_id)
+        .scalar()
+    )
+    current_balance = compute_current_balance(db, customer)
 
-    if delivery_count > 0 or payment_count > 0 or bill_count > 0:
+    has_records = any((
+        delivery_count > 0,
+        payment_count > 0,
+        bill_count > 0,
+        product_sale_count > 0,
+    ))
+    has_balance = abs(current_balance) >= 0.01
+
+    if has_records or has_balance:
+        reasons = []
+        if delivery_count:
+            reasons.append(f"{delivery_count} delivery record(s)")
+        if payment_count:
+            reasons.append(f"{payment_count} payment(s)")
+        if bill_count:
+            reasons.append(f"{bill_count} monthly bill(s)")
+        if product_sale_count:
+            reasons.append(f"{product_sale_count} other product sale(s)")
+        if has_balance:
+            reasons.append(f"outstanding balance of ₹{current_balance:.2f}")
+
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Cannot permanently delete {customer.name} — they have existing records: "
-                f"{delivery_count} delivery/deliveries, "
-                f"{payment_count} payment(s), "
-                f"{bill_count} bill(s). "
-                "Use 'Archive Customer' instead to deactivate them while preserving history."
+                f"Cannot permanently delete {customer.name} — "
+                + ", ".join(reasons)
+                + ". Use 'Archive Customer' instead to preserve the account and history."
             ),
         )
 
