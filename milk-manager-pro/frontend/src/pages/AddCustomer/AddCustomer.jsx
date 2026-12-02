@@ -501,8 +501,9 @@ export default function AddCustomer() {
                   Permanently Delete Customer
                 </div>
                 <div className="text-sm" style={{ marginBottom: 12 }}>
-                  <strong>{deleteInfo.customer_name}</strong> has no deliveries,
-                  payments or bills. This action <strong>cannot be undone</strong>.
+                  <strong>{deleteInfo.customer_name}</strong> has no delivery,
+                  payment, bill or product-sale records and has no outstanding balance.
+                  This action <strong>cannot be undone</strong>.
                 </div>
                 <div className="text-sm text-muted" style={{ marginBottom: 12 }}>
                   Are you sure you want to permanently delete this customer?
@@ -550,6 +551,12 @@ export default function AddCustomer() {
                   )}
                   {deleteInfo.bill_count > 0 && (
                     <li>{deleteInfo.bill_count} monthly bill(s)</li>
+                  )}
+                  {deleteInfo.product_sale_count > 0 && (
+                    <li>{deleteInfo.product_sale_count} other product sale(s)</li>
+                  )}
+                  {Math.abs(Number(deleteInfo.current_balance || 0)) >= 0.01 && (
+                    <li>Outstanding balance: ₹{Number(deleteInfo.current_balance).toFixed(2)}</li>
                   )}
                 </ul>
                 <div className="text-sm" style={{ marginBottom: 12 }}>
