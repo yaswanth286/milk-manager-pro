@@ -8,7 +8,6 @@ import ProtectedRoute, { StaffOnly, HomeRedirect } from './routes/ProtectedRoute
 import Layout from './components/layout/Layout';
 import Login from './pages/Login/Login';
 
-const Dashboard      = lazy(() => import('./pages/Dashboard/Dashboard'));
 const Customers      = lazy(() => import('./pages/Customers/Customers'));
 const CustomerDetails= lazy(() => import('./pages/CustomerDetails/CustomerDetails'));
 const AddCustomer    = lazy(() => import('./pages/AddCustomer/AddCustomer'));
@@ -48,8 +47,6 @@ export default function App() {
                   <Route path="/login" element={<Login />} />
 
                   <Route element={<ProtectedLayout />}>
-                    <Route path="/dashboard" element={<StaffOnly><Dashboard /></StaffOnly>} />
-
                     <Route path="/customers"          element={<StaffOnly><Customers /></StaffOnly>} />
                     <Route path="/customers/new"      element={<StaffOnly><AddCustomer /></StaffOnly>} />
                     <Route path="/customers/:id"      element={<StaffOnly><CustomerDetails /></StaffOnly>} />
@@ -66,7 +63,6 @@ export default function App() {
                   </Route>
 
                   <Route path="/"         element={<HomeRedirect />} />
-                  <Route path="/dashboard" element={<HomeRedirect />} />
                   <Route path="*"         element={<HomeRedirect />} />
                 </Routes>
               </Suspense>
