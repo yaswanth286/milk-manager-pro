@@ -84,7 +84,7 @@ def _build_shift_view(db: Session, shift: models.Shift, target_date: date_type):
     customers = (
         db.query(models.Customer)
         .filter(models.Customer.is_active.is_(True))
-        .order_by(models.Customer.name.asc())
+        .order_by(models.Customer.id.asc())
         .all()
     )
 
