@@ -1,63 +1,86 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Wallet, Search, RefreshCw } from 'lucide-react';
+import { Wallet, Search, RefreshCw, ChevronDown, ChevronRight } from 'lucide-react';
 import { usePageHeader } from '../../context/PageHeaderContext';
 import { useToast } from '../../context/ToastContext';
 import { getPreviousDues } from '../../services/billService';
 import { createPayment } from '../../services/paymentService';
-import { formatCurrency, formatDateDisplay, todayISO } from '../../utils/format';
+import { formatCurrency, todayISO } from '../../utils/format';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 export default function PreviousDues() {
-  usePageHeader('Previous Due Bills', 'Check and collect outstanding amounts from earlier months');
+  usePageHeader('Previous Due Bills', 'View each customer’s monthly bill and payment status');
   const toast = useToast();
-  const [data, setData] = useState({ customers: [], total_due: 0, customer_count: 0 });
+  const [data, setData] = useState({ customers: [] });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [expanded, setExpanded] = useState({});
-  const [paying, setPaying] = useState(null);
-  const [payment, setPayment] = useState({ amount: '', date: todayISO(), method: 'cash', notes: '' });
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [paying, setPaying] = useState(false);
+  const [showPayments, setShowPayments] = useState(false);
+  const [payment, setPayment] = useState({
+    amount: '',
+    date: todayISO(),
+    method: 'cash',
+    notes: 'Payment against previous dues',
+  });
   const [saving, setSaving] = useState(false);
 
   const refresh = () => {
     setLoading(true);
-    getPreviousDues().then(setData).catch((err) => {
-      toast.error(err.response?.data?.detail || 'Unable to load previous dues');
-    }).finally(() => setLoading(false));
+    getPreviousDues()
+      .then((result) => {
+        setData(result);
+        setSelectedCustomerId((current) => {
+          if (current && result.customers.some((c) => String(c.customer_id) === String(current))) {
+            return current;
+          }
+          return '';
+        });
+      })
+      .catch((err) => toast.error(err.response?.data?.detail || 'Unable to load monthly bills'))
+      .finally(() => setLoading(false));
   };
+
   useEffect(() => { refresh(); }, []);
 
-  const visible = useMemo(() => data.customers.filter((c) => {
-    const matchesSearch = c.customer_name.toLowerCase().includes(search.toLowerCase()) ||
-      (c.customer_code || '').toLowerCase().includes(search.toLowerCase());
-    const hasPayments = c.months.some((m) => m.payments > 0);
-    const matchesFilter = filter === 'all' || (filter === 'partial' ? hasPayments : !hasPayments);
-    return matchesSearch && matchesFilter;
-  }), [data.customers, search, filter]);
+  const visibleCustomers = useMemo(() => data.customers.filter((customer) => {
+    const term = search.trim().toLowerCase();
+    return !term ||
+      customer.customer_name.toLowerCase().includes(term) ||
+      (customer.customer_code || '').toLowerCase().includes(term) ||
+      (customer.mobile || '').toLowerCase().includes(term);
+  }), [data.customers, search]);
 
-  const submitPayment = async (customer) => {
+  const selectedCustomer = data.customers.find(
+    (customer) => String(customer.customer_id) === String(selectedCustomerId)
+  );
+
+  const submitPayment = async () => {
     const amount = Number(payment.amount);
-    if (!amount || amount <= 0) {
+    if (!selectedCustomer || !Number.isFinite(amount) || amount <= 0) {
       toast.error('Enter a valid payment amount');
       return;
     }
-    if (amount > customer.total_due + 0.009) {
-      toast.error('Payment cannot be greater than the previous due amount');
+    if (amount > selectedCustomer.total_due + 0.009) {
+      toast.error('Payment cannot be greater than the outstanding due');
       return;
     }
+
     setSaving(true);
     try {
       await createPayment({
-        customer_id: customer.customer_id,
+        customer_id: selectedCustomer.customer_id,
         amount,
         date: payment.date,
         method: payment.method,
         notes: payment.notes || 'Payment against previous dues',
       });
-      toast.success('Payment recorded. Previous due updated.');
-      setPaying(null);
-      setPayment({ amount: '', date: todayISO(), method: 'cash', notes: '' });
+      toast.success('Payment recorded successfully');
+      setPaying(false);
+      setPayment({ amount: '', date: todayISO(), method: 'cash', notes: 'Payment against previous dues' });
       refresh();
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Unable to record payment');
@@ -68,127 +91,199 @@ export default function PreviousDues() {
 
   return (
     <div>
-      <div className="kpi-grid mb-12" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-        <div className="kpi-card">
-          <div className="kpi-icon"><Wallet size={18} /></div>
-          <div className="kpi-label">Total Previous Due</div>
-          <div className="kpi-value">{formatCurrency(data.total_due)}</div>
+      <div className="card mb-12">
+        <div className="section-title">Select Customer</div>
+        <div className="search-bar">
+          <Search size={17} color="var(--color-text-faint)" />
+          <input
+            placeholder="Search by customer name, code or mobile..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         </div>
-        <div className="kpi-card">
-          <div className="kpi-icon"><Wallet size={18} /></div>
-          <div className="kpi-label">Customers With Due</div>
-          <div className="kpi-value">{data.customer_count}</div>
-        </div>
+        <select
+          className="form-control"
+          value={selectedCustomerId}
+          onChange={(event) => {
+            setSelectedCustomerId(event.target.value);
+            setPaying(false);
+          }}
+        >
+          <option value="">Choose a customer</option>
+          {visibleCustomers.map((customer) => (
+            <option key={customer.customer_id} value={customer.customer_id}>
+              {customer.customer_name}{customer.customer_code ? ` (${customer.customer_code})` : ''}
+            </option>
+          ))}
+        </select>
+        <button className="btn btn-outline btn-sm mt-12" onClick={refresh} disabled={loading}>
+          <RefreshCw size={14} /> Refresh
+        </button>
       </div>
 
-      <div className="search-bar">
-        <Search size={17} color="var(--color-text-faint)" />
-        <input placeholder="Search customer..." value={search} onChange={(e) => setSearch(e.target.value)} />
-      </div>
+      {loading && <div className="card text-muted">Loading customer bills...</div>}
 
-      <div className="tab-row">
-        {[['all', 'All Due'], ['partial', 'Partially Paid'], ['unpaid', 'Unpaid']].map(([key, label]) => (
-          <button key={key} className={`tab-btn ${filter === key ? 'active' : ''}`} onClick={() => setFilter(key)}>{label}</button>
-        ))}
-        <button className="btn btn-outline btn-sm" onClick={refresh} style={{ marginLeft: 'auto' }}><RefreshCw size={14} /> Refresh</button>
-      </div>
-
-      {loading && <div className="card text-muted">Loading previous dues...</div>}
-      {!loading && visible.length === 0 && (
+      {!loading && !selectedCustomer && (
         <div className="card" style={{ textAlign: 'center', padding: 28 }}>
           <Wallet size={26} color="var(--color-text-faint)" />
-          <div style={{ fontWeight: 700, marginTop: 8 }}>No previous dues found</div>
-          <div className="text-sm text-muted">Customers with an outstanding balance from earlier months will appear here.</div>
+          <div style={{ fontWeight: 700, marginTop: 8 }}>Select a customer</div>
+          <div className="text-sm text-muted">Their monthly bills and payment status will appear here.</div>
         </div>
       )}
 
-      {visible.map((customer) => {
-        const isExpanded = !!expanded[customer.customer_id];
-        return (
-          <div className="card mb-12" key={customer.customer_id}>
+      {!loading && selectedCustomer && (
+        <>
+          <div className="card mb-12">
             <div className="flex-between" style={{ gap: 12, alignItems: 'center' }}>
-              <button className="btn btn-ghost" style={{ padding: 0, textAlign: 'left', flex: 1, justifyContent: 'flex-start' }}
-                onClick={() => setExpanded((v) => ({ ...v, [customer.customer_id]: !v[customer.customer_id] }))}>
-                {isExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
-                <span>
-                  <strong>{customer.customer_name}</strong>
-                  <span className="text-sm text-muted" style={{ display: 'block' }}>{customer.customer_code || 'Customer'}{customer.mobile ? ` · ${customer.mobile}` : ''}</span>
-                </span>
-              </button>
-              <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                <div className="balance text-danger">{formatCurrency(customer.total_due)}</div>
-                <div className="text-sm text-muted">Previous due</div>
+              <div>
+                <strong>{selectedCustomer.customer_name}</strong>
+                <div className="text-sm text-muted">
+                  {selectedCustomer.customer_code || 'Customer'}
+                  {selectedCustomer.mobile ? ` · ${selectedCustomer.mobile}` : ''}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div className="balance" style={{ color: selectedCustomer.total_due > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>
+                  {formatCurrency(selectedCustomer.total_due)}
+                </div>
+                <div className="text-sm text-muted">Outstanding due</div>
               </div>
             </div>
 
-            <div className="flex-gap mt-12">
-              <button className="btn btn-primary btn-sm" onClick={() => {
-                setPaying(paying === customer.customer_id ? null : customer.customer_id);
-                setPayment({ amount: String(customer.total_due), date: todayISO(), method: 'cash', notes: 'Payment against previous dues' });
-              }}><Wallet size={14} /> Record Payment</button>
-              <button className="btn btn-outline btn-sm" onClick={() => setExpanded((v) => ({ ...v, [customer.customer_id]: !v[customer.customer_id] }))}>View Monthly Details</button>
-            </div>
+            {selectedCustomer.total_due > 0.009 && (
+              <button
+                className="btn btn-primary btn-sm mt-12"
+                onClick={() => {
+                  setPaying((value) => !value);
+                  setPayment({
+                    amount: String(selectedCustomer.total_due),
+                    date: todayISO(),
+                    method: 'cash',
+                    notes: 'Payment against previous dues',
+                  });
+                }}
+              >
+                <Wallet size={14} /> Record Payment
+              </button>
+            )}
 
-            {paying === customer.customer_id && (
+            {paying && (
               <div className="form-section mt-12">
-                <div className="section-title">Record payment for previous dues</div>
+                <div className="section-title">Record Customer Payment</div>
                 <div className="form-row">
                   <div className="form-group">
                     <label>Amount (₹)</label>
-                    <input className="form-control" type="number" min="0.01" step="0.01" max={customer.total_due} value={payment.amount} onChange={(e) => setPayment((v) => ({ ...v, amount: e.target.value }))} />
+                    <input
+                      className="form-control"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      max={selectedCustomer.total_due}
+                      value={payment.amount}
+                      onChange={(event) => setPayment((value) => ({ ...value, amount: event.target.value }))}
+                    />
                   </div>
                   <div className="form-group">
                     <label>Date</label>
-                    <input className="form-control" type="date" value={payment.date} onChange={(e) => setPayment((v) => ({ ...v, date: e.target.value }))} />
+                    <input
+                      className="form-control"
+                      type="date"
+                      value={payment.date}
+                      onChange={(event) => setPayment((value) => ({ ...value, date: event.target.value }))}
+                    />
                   </div>
                 </div>
                 <div className="form-row">
                   <div className="form-group">
                     <label>Method</label>
-                    <select className="form-control" value={payment.method} onChange={(e) => setPayment((v) => ({ ...v, method: e.target.value }))}>
-                      <option value="cash">Cash</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option>
+                    <select
+                      className="form-control"
+                      value={payment.method}
+                      onChange={(event) => setPayment((value) => ({ ...value, method: event.target.value }))}
+                    >
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI</option>
+                      <option value="bank_transfer">Bank Transfer</option>
+                      <option value="other">Other</option>
                     </select>
                   </div>
                   <div className="form-group">
                     <label>Notes</label>
-                    <input className="form-control" value={payment.notes} onChange={(e) => setPayment((v) => ({ ...v, notes: e.target.value }))} />
+                    <input
+                      className="form-control"
+                      value={payment.notes}
+                      onChange={(event) => setPayment((value) => ({ ...value, notes: event.target.value }))}
+                    />
                   </div>
                 </div>
                 <div className="flex-gap">
-                  <button className="btn btn-primary" disabled={saving} onClick={() => submitPayment(customer)}>{saving ? 'Saving...' : 'Save Payment'}</button>
-                  <button className="btn btn-outline" onClick={() => setPaying(null)}>Cancel</button>
+                  <button className="btn btn-primary" disabled={saving} onClick={submitPayment}>
+                    {saving ? 'Saving...' : 'Save Payment'}
+                  </button>
+                  <button className="btn btn-outline" onClick={() => setPaying(false)}>Cancel</button>
+                </div>
+                <div className="text-sm text-muted mt-12">
+                  Payments are applied to the oldest outstanding month first.
                 </div>
               </div>
             )}
+          </div>
 
-            {isExpanded && (
-              <div className="table-scroll mt-12">
+          <div className="card">
+            <div className="flex-between mb-12">
+              <div className="section-title" style={{ marginBottom: 0 }}>Monthly Bill History</div>
+              <span className="text-sm text-muted">{selectedCustomer.months.length} months</span>
+            </div>
+
+            {selectedCustomer.opening_balance_due > 0.009 && (
+              <div className="form-info mb-12">
+                Opening balance from before monthly records: {formatCurrency(selectedCustomer.opening_balance_due)}
+              </div>
+            )}
+
+            {selectedCustomer.months.length === 0 ? (
+              <div className="text-sm text-muted" style={{ padding: 16, textAlign: 'center' }}>
+                No monthly bills found for this customer.
+              </div>
+            ) : (
+              <div className="table-scroll">
                 <table className="data-table">
-                  <thead><tr><th>Month</th><th>Opening</th><th>Milk</th><th>Products</th><th>Paid</th><th>Due</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th>Bill Amount</th>
+                      <th>Paid</th>
+                      <th>Due</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    {customer.months.map((m) => (
-                      <tr key={`${m.year}-${m.month}`}>
-                        <td>{MONTHS[m.month - 1]} {m.year}</td>
-                        <td>{formatCurrency(m.opening_balance)}</td>
-                        <td>{formatCurrency(m.milk_charges)}</td>
-                        <td>{formatCurrency(m.product_charges)}</td>
-                        <td className="text-success">{formatCurrency(m.payments)}</td>
-                        <td style={{ fontWeight: 700, color: m.closing_balance > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>{formatCurrency(m.closing_balance)}</td>
+                    {selectedCustomer.months.slice().reverse().map((month) => (
+                      <tr key={`${month.year}-${month.month}`}>
+                        <td>{MONTHS[month.month - 1]} {month.year}</td>
+                        <td>{formatCurrency(month.bill_amount)}</td>
+                        <td className="text-success">{formatCurrency(month.paid_amount)}</td>
+                        <td style={{ fontWeight: 700, color: month.due_amount > 0.009 ? 'var(--color-danger)' : 'var(--color-success)' }}>
+                          {formatCurrency(month.due_amount)}
+                        </td>
+                        <td>
+                          <span className={`badge ${month.status === 'paid' ? 'badge-success' : month.status === 'partial' ? 'badge-warning' : 'badge-danger'}`}>
+                            {month.status === 'paid' ? 'Paid' : month.status === 'partial' ? 'Partial' : 'Unpaid'}
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <div className="text-sm text-muted mt-12">Payments are included in the month they were recorded. The running balance carries forward month by month.</div>
-                {customer.payments_received_this_month > 0 && (
-                  <div className="form-info mt-12">
-                    {formatCurrency(customer.payments_received_this_month)} received this month has been applied to these older dues first.
-                  </div>
-                )}
               </div>
             )}
+
+            <div className="text-sm text-muted mt-12">
+              Milk and unpaid product purchases are included in each month’s bill. Payments are allocated to the oldest outstanding month first, so a later payment can clear an earlier month’s due.
+            </div>
           </div>
-        );
-      })}
+        </>
+      )}
     </div>
   );
 }
