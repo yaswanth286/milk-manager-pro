@@ -170,7 +170,7 @@ export default function ShiftDeliveryScreen({ shift }) {
     }
   };
 
-  /* ── Quick-mark (one tap) ────────────────────────────────────────── */
+  /* ── Select status locally; persist only when Save is pressed ─────── */
   const quickMark = (row, status) => {
     const actual =
       status === 'delivered'
@@ -178,9 +178,12 @@ export default function ShiftDeliveryScreen({ shift }) {
             ? Number(row.actual_quantity)
             : Number(row.planned_quantity))
         : 0;
-    const updated = { ...row, status, actual_quantity: actual };
-    updateRow(row.customer_id, updated);
-    saveRow(updated);
+    updateRow(row.customer_id, {
+      status,
+      actual_quantity: actual,
+      extra_quantity: status === 'delivered' ? row.extra_quantity : 0,
+      is_dirty: true,
+    });
   };
 
   /* ── Extra quantity change ───────────────────────────────────────── */
@@ -487,7 +490,7 @@ function DeliveryRow({
       )}
 
       {/* ── Save button ──────────────────────────────────────────────── */}
-      {((isDelivered || (isExpanded && isNotDelivered)) && (!row.is_saved || row.is_dirty)) && (
+      {((isDelivered || isNotDelivered) && (!row.is_saved || row.is_dirty)) && (
         <button
           type="button"
           className={`btn btn-block btn-sm mt-8 ${
@@ -512,28 +515,6 @@ function DeliveryRow({
         </button>
       )}
 
-      {/* ── Not-delivered confirm (collapsed) ───────────────────────── */}
-      {isNotDelivered && !isExpanded && !row.is_saved && (
-        <button
-          type="button"
-          className={`btn btn-outline btn-block btn-sm ${row.justSaved ? 'btn-neutral' : ''}`}
-          onClick={onSave}
-          disabled={row.saving}
-          style={{ marginTop: 8 }}
-        >
-          {row.saving && (
-            <span
-              className="spinner-sm"
-              style={{
-                borderColor: 'var(--color-primary)',
-                borderTopColor: 'transparent',
-              }}
-            />
-          )}
-          {row.justSaved && !row.saving && <Check size={14} />}
-          {row.saving ? 'Saving…' : row.justSaved ? 'Saved' : 'Confirm Not Delivered'}
-        </button>
-      )}
     </div>
   );
 }
