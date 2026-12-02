@@ -18,3 +18,5 @@ export const reopenBill = (customerId, year, month, reason) =>
   api
     .post(`/bills/${customerId}/${year}/${month}/reopen`, { reason })
     .then((res) => res.data);
+
+export const getPreviousDues = () => api.get('/bills/previous-dues').then((res) => res.data);
