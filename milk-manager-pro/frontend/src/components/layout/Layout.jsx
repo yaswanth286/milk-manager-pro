@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Users, Sun as SunIcon, Receipt, Menu, X,
   Search, LogOut, ChevronsLeft, ChevronsRight, Droplets,
-  LayoutDashboard, ShoppingCart, Settings as SettingsIcon, History,
+  ShoppingCart, Settings as SettingsIcon, History,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usePageHeaderContext } from '../../context/PageHeaderContext';
@@ -13,7 +13,6 @@ import ThemeToggle from '../ui/ThemeToggle';
 
 // Main sections used by the owner
 const NAV_ITEMS = [
-  { to: '/dashboard',        label: 'Dashboard',      icon: LayoutDashboard },
   { to: '/customers',        label: 'Customers',      icon: Users },
   { to: '/delivery/morning', label: 'Delivery',       icon: SunIcon, matchPrefix: '/delivery' },
   { to: '/bills',            label: 'Bills',          icon: Receipt },
@@ -113,7 +112,7 @@ export default function Layout() {
         {/* ── Desktop topbar ─────────────────────────────────────── */}
         <header className="topbar">
           <div className="topbar-title">
-            <h1>{title || 'Dashboard'}</h1>
+            <h1>{title || 'Milk Manager Pro'}</h1>
             {subtitle && <p>{subtitle}</p>}
           </div>
           <div className="topbar-actions">
