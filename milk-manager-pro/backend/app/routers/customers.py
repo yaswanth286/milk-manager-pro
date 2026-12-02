@@ -109,7 +109,7 @@ def list_customers(
     if active_only:
         query = query.filter(models.Customer.is_active.is_(True))
 
-    customers = query.order_by(models.Customer.name.asc()).all()
+    customers = query.order_by(models.Customer.id.asc()).all()
     results = []
     for c in customers:
         item = schemas.CustomerListItem.model_validate(c)
