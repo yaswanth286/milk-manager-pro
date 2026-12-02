@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Users, Sun as SunIcon, Receipt, Menu, X,
   Search, LogOut, ChevronsLeft, ChevronsRight, Droplets,
-  ShoppingCart, Settings as SettingsIcon, History,
+  ShoppingCart, Settings as SettingsIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usePageHeaderContext } from '../../context/PageHeaderContext';
@@ -16,7 +16,6 @@ const NAV_ITEMS = [
   { to: '/customers',        label: 'Customers',      icon: Users },
   { to: '/delivery/morning', label: 'Delivery',       icon: SunIcon, matchPrefix: '/delivery' },
   { to: '/bills',            label: 'Bills',          icon: Receipt },
-  { to: '/previous-dues',    label: 'Previous Due Bills', icon: History },
   { to: '/products',         label: 'Other Products', icon: ShoppingCart },
   { to: '/settings',         label: 'Settings',       icon: SettingsIcon },
 ];
