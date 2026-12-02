@@ -75,12 +75,17 @@ def _calculate_bill(
             row["status_evening"] = d.status.value
             row["has_evening"] = True
 
-        row["extra"] += d.extra_quantity
-        extra_total += d.extra_quantity
-        milk_charges += d.actual_quantity * d.rate_applied
+        # Only deliveries explicitly marked DELIVERED are billable.
+        billable_quantity = d.actual_quantity if d.status == models.DeliveryStatus.DELIVERED else 0.0
+        billable_extra = d.extra_quantity if d.status == models.DeliveryStatus.DELIVERED else 0.0
+        row["morning"] = billable_quantity if d.shift == models.Shift.MORNING else row["morning"]
+        row["evening"] = billable_quantity if d.shift == models.Shift.EVENING else row["evening"]
+        row["extra"] += billable_extra
+        extra_total += billable_extra
+        milk_charges += billable_quantity * d.rate_applied
 
-        morning_total += d.actual_quantity if d.shift == models.Shift.MORNING else 0
-        evening_total += d.actual_quantity if d.shift == models.Shift.EVENING else 0
+        morning_total += billable_quantity if d.shift == models.Shift.MORNING else 0
+        evening_total += billable_quantity if d.shift == models.Shift.EVENING else 0
 
     # days_delivered = distinct calendar dates where AT LEAST ONE delivery
     # had status DELIVERED (correct: counts days, not shifts)
