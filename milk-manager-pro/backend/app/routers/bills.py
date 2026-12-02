@@ -610,3 +610,107 @@ def reopen_bill(
     bill = _calculate_bill(db, customer, year, month)
     bill.status = "reopened"
     return bill
+
+
+@router.get("/previous-dues")
+def get_previous_dues(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_staff),
+):
+    """Show each customer's unpaid balance up to the end of the previous month."""
+    today = date_type.today()
+    current_month_start = date_type(today.year, today.month, 1)
+    customers = (
+        db.query(models.Customer)
+        .filter(models.Customer.is_active.is_(True))
+        .order_by(models.Customer.name.asc())
+        .all()
+    )
+
+    results = []
+    for customer in customers:
+        first_dates = [
+            db.query(func.min(models.Delivery.date)).filter(
+                models.Delivery.customer_id == customer.id
+            ).scalar(),
+            db.query(func.min(models.ProductSale.sale_date)).filter(
+                models.ProductSale.customer_id == customer.id,
+                models.ProductSale.is_paid.is_(False),
+            ).scalar(),
+            db.query(func.min(models.Payment.date)).filter(
+                models.Payment.customer_id == customer.id
+            ).scalar(),
+            customer.start_date,
+        ]
+        first_dates = [d for d in first_dates if d and d < current_month_start]
+        if not first_dates and customer.previous_balance - customer.advance_amount <= 0:
+            continue
+
+        first_day = min(first_dates) if first_dates else current_month_start
+        cursor = date_type(first_day.year, first_day.month, 1)
+        balance = float(customer.previous_balance or 0) - float(customer.advance_amount or 0)
+        months = []
+
+        while cursor < current_month_start:
+            last_day = date_type(
+                cursor.year, cursor.month,
+                calendar.monthrange(cursor.year, cursor.month)[1],
+            )
+            milk_charges = float(db.query(func.coalesce(func.sum(
+                models.Delivery.actual_quantity * models.Delivery.rate_applied
+            ), 0.0)).filter(
+                models.Delivery.customer_id == customer.id,
+                models.Delivery.date >= cursor,
+                models.Delivery.date <= last_day,
+            ).scalar() or 0)
+            product_charges = float(db.query(func.coalesce(func.sum(
+                models.ProductSale.total_amount
+            ), 0.0)).filter(
+                models.ProductSale.customer_id == customer.id,
+                models.ProductSale.sale_date >= cursor,
+                models.ProductSale.sale_date <= last_day,
+                models.ProductSale.is_paid.is_(False),
+            ).scalar() or 0)
+            payments = float(db.query(func.coalesce(func.sum(
+                models.Payment.amount
+            ), 0.0)).filter(
+                models.Payment.customer_id == customer.id,
+                models.Payment.date >= cursor,
+                models.Payment.date <= last_day,
+            ).scalar() or 0)
+
+            opening = balance
+            charges = milk_charges + product_charges
+            balance = round(opening + charges - payments, 2)
+            if charges or payments or opening:
+                months.append({
+                    "year": cursor.year,
+                    "month": cursor.month,
+                    "opening_balance": round(opening, 2),
+                    "milk_charges": round(milk_charges, 2),
+                    "product_charges": round(product_charges, 2),
+                    "payments": round(payments, 2),
+                    "closing_balance": balance,
+                })
+            cursor = date_type(
+                cursor.year + (1 if cursor.month == 12 else 0),
+                1 if cursor.month == 12 else cursor.month + 1,
+                1,
+            )
+
+        if balance > 0.009:
+            results.append({
+                "customer_id": customer.id,
+                "customer_name": customer.name,
+                "customer_code": customer.customer_code,
+                "mobile": customer.mobile,
+                "total_due": round(balance, 2),
+                "months": months,
+            })
+
+    return {
+        "as_of": (current_month_start.fromordinal(current_month_start.toordinal() - 1)).isoformat(),
+        "total_due": round(sum(item["total_due"] for item in results), 2),
+        "customer_count": len(results),
+        "customers": results,
+    }
