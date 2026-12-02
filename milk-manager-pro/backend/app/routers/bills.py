@@ -748,7 +748,7 @@ def get_previous_dues(
             # Excess payment becomes a credit for the next bill month.
             credit = round(credit + remaining_payment, 2)
 
-            if row["bill_amount"] > 0 or payments_received > 0:
+            if row["bill_amount"] > 0:
                 months.append(row)
 
             cursor = date_type(
