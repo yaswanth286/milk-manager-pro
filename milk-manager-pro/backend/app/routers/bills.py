@@ -698,6 +698,20 @@ def get_previous_dues(
                 1,
             )
 
+        # Payments received in the current month are applied to the oldest
+        # outstanding balance first. The normal monthly bill also subtracts
+        # these payments from its current-month total, so the overall balance
+        # is unchanged and no payment is counted twice.
+        current_month_payments = float(db.query(func.coalesce(func.sum(
+            models.Payment.amount
+        ), 0.0)).filter(
+            models.Payment.customer_id == customer.id,
+            models.Payment.date >= current_month_start,
+            models.Payment.date <= today,
+        ).scalar() or 0)
+        applied_to_previous = min(max(balance, 0.0), current_month_payments)
+        balance = round(balance - applied_to_previous, 2)
+
         if balance > 0.009:
             results.append({
                 "customer_id": customer.id,
@@ -705,6 +719,7 @@ def get_previous_dues(
                 "customer_code": customer.customer_code,
                 "mobile": customer.mobile,
                 "total_due": round(balance, 2),
+                "payments_received_this_month": round(applied_to_previous, 2),
                 "months": months,
             })
 
