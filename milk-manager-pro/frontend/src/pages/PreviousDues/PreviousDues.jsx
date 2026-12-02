@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Wallet, Search, RefreshCw, ChevronDown, ChevronRight } from 'lucide-react';
+import { Wallet, Search, RefreshCw } from 'lucide-react';
 import { usePageHeader } from '../../context/PageHeaderContext';
 import { useToast } from '../../context/ToastContext';
 import { getPreviousDues } from '../../services/billService';
@@ -19,7 +19,6 @@ export default function PreviousDues() {
   const [search, setSearch] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [paying, setPaying] = useState(false);
-  const [showPayments, setShowPayments] = useState(false);
   const [payment, setPayment] = useState({
     amount: '',
     date: todayISO(),
@@ -267,7 +266,15 @@ export default function PreviousDues() {
                           {formatCurrency(month.due_amount)}
                         </td>
                         <td>
-                          <span className={`badge ${month.status === 'paid' ? 'badge-success' : month.status === 'partial' ? 'badge-warning' : 'badge-danger'}`}>
+                          <span style={{
+                            display: 'inline-block',
+                            padding: '4px 8px',
+                            borderRadius: 6,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: month.status === 'paid' ? 'var(--color-success)' : month.status === 'partial' ? 'var(--color-warning)' : 'var(--color-danger)',
+                            background: month.status === 'paid' ? 'var(--color-success-bg)' : month.status === 'partial' ? 'var(--color-warning-bg)' : 'var(--color-danger-bg)',
+                          }}>
                             {month.status === 'paid' ? 'Paid' : month.status === 'partial' ? 'Partial' : 'Unpaid'}
                           </span>
                         </td>
