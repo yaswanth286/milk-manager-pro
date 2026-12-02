@@ -643,7 +643,7 @@ def get_previous_dues(
             customer.start_date,
         ]
         first_dates = [d for d in first_dates if d and d < current_month_start]
-        if not first_dates and customer.previous_balance - customer.advance_amount <= 0:
+        if not first_dates and (float(customer.previous_balance or 0) - float(customer.advance_amount or 0)) <= 0:
             continue
 
         first_day = min(first_dates) if first_dates else current_month_start
