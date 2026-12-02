@@ -179,6 +179,11 @@ export default function PreviousDues() {
                   </tbody>
                 </table>
                 <div className="text-sm text-muted mt-12">Payments are included in the month they were recorded. The running balance carries forward month by month.</div>
+                {customer.payments_received_this_month > 0 && (
+                  <div className="form-info mt-12">
+                    {formatCurrency(customer.payments_received_this_month)} received this month has been applied to these older dues first.
+                  </div>
+                )}
               </div>
             )}
           </div>
