@@ -617,7 +617,11 @@ def get_previous_dues(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.require_staff),
 ):
-    """Show each customer's unpaid balance up to the end of the previous month."""
+    """
+    Return every active customer's month-by-month bill history through the
+    previous month. Payments are allocated to the oldest outstanding amount
+    first, so each month's paid/due/status reflects the actual remaining debt.
+    """
     today = date_type.today()
     current_month_start = date_type(today.year, today.month, 1)
     customers = (
@@ -634,8 +638,7 @@ def get_previous_dues(
                 models.Delivery.customer_id == customer.id
             ).scalar(),
             db.query(func.min(models.ProductSale.sale_date)).filter(
-                models.ProductSale.customer_id == customer.id,
-                models.ProductSale.is_paid.is_(False),
+                models.ProductSale.customer_id == customer.id
             ).scalar(),
             db.query(func.min(models.Payment.date)).filter(
                 models.Payment.customer_id == customer.id
@@ -643,13 +646,33 @@ def get_previous_dues(
             customer.start_date,
         ]
         first_dates = [d for d in first_dates if d and d < current_month_start]
-        if not first_dates and (float(customer.previous_balance or 0) - float(customer.advance_amount or 0)) <= 0:
+        opening_due = max(
+            float(customer.previous_balance or 0) - float(customer.advance_amount or 0),
+            0.0,
+        )
+        opening_credit = max(
+            float(customer.advance_amount or 0) - float(customer.previous_balance or 0),
+            0.0,
+        )
+
+        if not first_dates and opening_due <= 0 and opening_credit <= 0:
             continue
 
         first_day = min(first_dates) if first_dates else current_month_start
         cursor = date_type(first_day.year, first_day.month, 1)
-        balance = float(customer.previous_balance or 0) - float(customer.advance_amount or 0)
         months = []
+        outstanding = []
+
+        # Legacy balance is kept separate from monthly bills, but payments
+        # clear it before being allocated to individual monthly bills.
+        if opening_due > 0:
+            outstanding.append({
+                "kind": "opening",
+                "due": round(opening_due, 2),
+                "paid": 0.0,
+                "row": None,
+            })
+        credit = opening_credit
 
         while cursor < current_month_start:
             last_day = date_type(
@@ -671,7 +694,7 @@ def get_previous_dues(
                 models.ProductSale.sale_date <= last_day,
                 models.ProductSale.is_paid.is_(False),
             ).scalar() or 0)
-            payments = float(db.query(func.coalesce(func.sum(
+            payments_received = float(db.query(func.coalesce(func.sum(
                 models.Payment.amount
             ), 0.0)).filter(
                 models.Payment.customer_id == customer.id,
@@ -679,29 +702,62 @@ def get_previous_dues(
                 models.Payment.date <= last_day,
             ).scalar() or 0)
 
-            opening = balance
-            charges = milk_charges + product_charges
-            balance = round(opening + charges - payments, 2)
-            if charges or payments or opening:
-                months.append({
-                    "year": cursor.year,
-                    "month": cursor.month,
-                    "opening_balance": round(opening, 2),
-                    "milk_charges": round(milk_charges, 2),
-                    "product_charges": round(product_charges, 2),
-                    "payments": round(payments, 2),
-                    "closing_balance": balance,
+            bill_amount = round(milk_charges + product_charges, 2)
+            row = {
+                "year": cursor.year,
+                "month": cursor.month,
+                "bill_amount": bill_amount,
+                "milk_charges": round(milk_charges, 2),
+                "product_charges": round(product_charges, 2),
+                "payments_received": round(payments_received, 2),
+                "paid_amount": 0.0,
+                "due_amount": 0.0,
+                "status": "paid",
+            }
+
+            # Any opening credit reduces the earliest monthly bill.
+            if bill_amount > 0 and credit > 0:
+                used_credit = min(bill_amount, credit)
+                row["paid_amount"] += used_credit
+                bill_amount -= used_credit
+                credit -= used_credit
+
+            if bill_amount > 0:
+                outstanding.append({
+                    "kind": "month",
+                    "due": bill_amount,
+                    "paid": row["paid_amount"],
+                    "row": row,
                 })
+
+            # Payments in this month are applied oldest-first, including the
+            # legacy opening balance and earlier monthly bills.
+            remaining_payment = payments_received
+            for item in outstanding:
+                if remaining_payment <= 0:
+                    break
+                applied = min(item["due"], remaining_payment)
+                item["due"] = round(item["due"] - applied, 2)
+                item["paid"] = round(item["paid"] + applied, 2)
+                remaining_payment = round(remaining_payment - applied, 2)
+                if item["row"] is not None:
+                    item["row"]["paid_amount"] = round(
+                        item["row"]["paid_amount"] + applied, 2
+                    )
+
+            # Excess payment becomes a credit for the next bill month.
+            credit = round(credit + remaining_payment, 2)
+
+            if row["bill_amount"] > 0 or payments_received > 0:
+                months.append(row)
+
             cursor = date_type(
                 cursor.year + (1 if cursor.month == 12 else 0),
                 1 if cursor.month == 12 else cursor.month + 1,
                 1,
             )
 
-        # Payments received in the current month are applied to the oldest
-        # outstanding balance first. The normal monthly bill also subtracts
-        # these payments from its current-month total, so the overall balance
-        # is unchanged and no payment is counted twice.
+        # Payments made in the current month can settle previous months too.
         current_month_payments = float(db.query(func.coalesce(func.sum(
             models.Payment.amount
         ), 0.0)).filter(
@@ -709,23 +765,51 @@ def get_previous_dues(
             models.Payment.date >= current_month_start,
             models.Payment.date <= today,
         ).scalar() or 0)
-        applied_to_previous = min(max(balance, 0.0), current_month_payments)
-        balance = round(balance - applied_to_previous, 2)
+        remaining_payment = current_month_payments
+        for item in outstanding:
+            if remaining_payment <= 0:
+                break
+            applied = min(item["due"], remaining_payment)
+            item["due"] = round(item["due"] - applied, 2)
+            item["paid"] = round(item["paid"] + applied, 2)
+            remaining_payment = round(remaining_payment - applied, 2)
+            if item["row"] is not None:
+                item["row"]["paid_amount"] = round(
+                    item["row"]["paid_amount"] + applied, 2
+                )
 
-        if balance > 0.009:
+        for row in months:
+            row["paid_amount"] = round(min(row["paid_amount"], row["bill_amount"]), 2)
+            row["due_amount"] = round(
+                max(row["bill_amount"] - row["paid_amount"], 0.0), 2
+            )
+            if row["due_amount"] <= 0.009:
+                row["status"] = "paid"
+            elif row["paid_amount"] > 0.009:
+                row["status"] = "partial"
+            else:
+                row["status"] = "unpaid"
+
+        total_due = round(
+            sum(item["due"] for item in outstanding) + credit * 0,
+            2,
+        )
+        if months or total_due > 0.009:
             results.append({
                 "customer_id": customer.id,
                 "customer_name": customer.name,
                 "customer_code": customer.customer_code,
                 "mobile": customer.mobile,
-                "total_due": round(balance, 2),
-                "payments_received_this_month": round(applied_to_previous, 2),
+                "total_due": total_due,
+                "opening_balance_due": round(
+                    next((item["due"] for item in outstanding if item["kind"] == "opening"), 0.0),
+                    2,
+                ),
+                "payments_received_this_month": round(current_month_payments, 2),
                 "months": months,
             })
 
     return {
         "as_of": (current_month_start.fromordinal(current_month_start.toordinal() - 1)).isoformat(),
-        "total_due": round(sum(item["total_due"] for item in results), 2),
-        "customer_count": len(results),
         "customers": results,
     }
